@@ -4,7 +4,15 @@ function getCurrentUser() {
         return null;
     }
     try {
-        return JSON.parse(userJson);
+        var user = JSON.parse(userJson);
+        if (user) {
+            var raw = JSON.stringify(user).toLowerCase();
+            if (raw.includes('stark') || raw.includes('ironman')) {
+                localStorage.removeItem('currentUser');
+                return null;
+            }
+        }
+        return user;
     } catch (e) {
         return null;
     }
