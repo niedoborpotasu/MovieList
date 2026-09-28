@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Series - MovieList</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header id="main-header"></header>
+
+    <main class="container">
+        <div class="movies-filter-panel">
+            <div class="search-box-large">
+                <input type="text" placeholder="Search series by title...">
+            </div>
+
+            <div class="filter-row">
+                <select class="filter-select">
+                    <option value="">All genres</option>
+                    <option value="10759">Action & Adventure</option>
+                    <option value="16">Animation</option>
+                    <option value="35">Comedy</option>
+                    <option value="80">Crime</option>
+                    <option value="99">Documentary</option>
+                    <option value="18">Drama</option>
+                    <option value="9648">Mystery</option>
+                    <option value="10765">Sci-Fi & Fantasy</option>
+                </select>
+
+                <select class="filter-select">
+                    <option value="">All years</option>
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                    <option value="2024">2024</option>
+                    <option value="2023">2023</option>
+                    <option value="2022">2022</option>
+                    <option value="2020">2020</option>
+                    <option value="2015">2015</option>
+                    <option value="2010">2010</option>
+                    <option value="2000">2000</option>
+                </select>
+
+                <select class="filter-select">
+                    <option value="vote_count.desc" selected>Most popular</option>
+                    <option value="vote_average.desc">Highest rated</option>
+                    <option value="first_air_date.desc">Newest</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="movies-results-grid"></div>
+        <div class="load-more-container" style="text-align: center; margin: 35px 0;">
+            <button id="loadMoreBtn" class="load-more-btn" style="display: none;">Load more series</button>
+        </div>
+    </main>
+
+    <script src="js/auth.js"></script>
+    <script src="js/header.js"></script>
+    <script src="js/series.js"></script>
+</body>
+</html>

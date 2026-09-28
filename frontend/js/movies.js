@@ -79,7 +79,7 @@ async function fetchMovies(isAppend = false) {
     if (year) params.append('year', year);
     params.append('sortBy', sortBy);
     if (sortBy === 'vote_average.desc') {
-        params.append('minVotes', 300);
+        params.append('minVotes', 1000);
     }
 
     try {
