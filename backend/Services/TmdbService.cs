@@ -33,7 +33,11 @@ public class TmdbService
         if (!string.IsNullOrWhiteSpace(filter.Query))
         {
             url = $"search/movie?query={Uri.EscapeDataString(filter.Query)}&page={page}";
-            if (filter.Year.HasValue)
+            if (filter.YearFrom.HasValue && filter.YearTo.HasValue && filter.YearFrom == filter.YearTo)
+            {
+                url += $"&primary_release_year={filter.YearFrom.Value}";
+            }
+            else if (filter.Year.HasValue)
             {
                 url += $"&primary_release_year={filter.Year.Value}";
             }
@@ -43,14 +47,29 @@ public class TmdbService
             var sortBy = string.IsNullOrWhiteSpace(filter.SortBy) ? "vote_count.desc" : filter.SortBy;
             url = $"discover/movie?page={page}&sort_by={sortBy}";
     
-            if (filter.Year.HasValue)
+            if (filter.YearFrom.HasValue)
             {
-                url += $"&primary_release_year={filter.Year.Value}";
+                url += $"&primary_release_date.gte={filter.YearFrom.Value}-01-01";
+            }
+    
+            if (filter.YearTo.HasValue)
+            {
+                url += $"&primary_release_date.lte={filter.YearTo.Value}-12-31";
+            }
+
+            if (!filter.YearFrom.HasValue && !filter.YearTo.HasValue && filter.Year is int movieYear)
+            {
+                url += $"&primary_release_year={movieYear}";
             }
     
             if (filter.GenreId.HasValue)
             {
                 url += $"&with_genres={filter.GenreId.Value}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.OriginalLanguage))
+            {
+                url += $"&with_original_language={filter.OriginalLanguage}";
             }
 
             if (filter.MinVotes.HasValue)
@@ -76,7 +95,11 @@ public class TmdbService
         if (!string.IsNullOrWhiteSpace(filter.Query))
         {
             url = $"search/tv?query={Uri.EscapeDataString(filter.Query)}&page={page}";
-            if (filter.Year.HasValue)
+            if (filter.YearFrom.HasValue && filter.YearTo.HasValue && filter.YearFrom == filter.YearTo)
+            {
+                url += $"&first_air_date_year={filter.YearFrom.Value}";
+            }
+            else if (filter.Year.HasValue)
             {
                 url += $"&first_air_date_year={filter.Year.Value}";
             }
@@ -86,14 +109,29 @@ public class TmdbService
             var sortBy = string.IsNullOrWhiteSpace(filter.SortBy) ? "vote_count.desc" : filter.SortBy;
             url = $"discover/tv?page={page}&sort_by={sortBy}";
 
-            if (filter.Year.HasValue)
+            if (filter.YearFrom.HasValue)
             {
-                url += $"&first_air_date_year={filter.Year.Value}";
+                url += $"&first_air_date.gte={filter.YearFrom.Value}-01-01";
+            }
+
+            if (filter.YearTo.HasValue)
+            {
+                url += $"&first_air_date.lte={filter.YearTo.Value}-12-31";
+            }
+
+            if (!filter.YearFrom.HasValue && !filter.YearTo.HasValue && filter.Year is int tvYear)
+            {
+                url += $"&first_air_date_year={tvYear}";
             }
 
             if (filter.GenreId.HasValue)
             {
                 url += $"&with_genres={filter.GenreId.Value}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.OriginalLanguage))
+            {
+                url += $"&with_original_language={filter.OriginalLanguage}";
             }
 
             if (filter.MinVotes.HasValue)

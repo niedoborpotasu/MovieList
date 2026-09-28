@@ -15,27 +15,26 @@
             </div>
 
             <div class="filter-row">
-                <select class="filter-select">
+                <select class="filter-select" id="movieGenreSelect">
                     <option value="">All genres</option>
+                    <option value="anime">Anime</option>
+                    <option value="16">Animation</option>
                     <option value="28">Action</option>
                     <option value="878">Sci-Fi</option>
                     <option value="18">Drama</option>
                     <option value="27">Horror</option>
                     <option value="35">Comedy</option>
-                    <option value="16">Animation</option>
+                    <option value="99">Documentary</option>
                 </select>
 
-                <select class="filter-select">
-                    <option value="">All years</option>
-                    <option value="2026">2026</option>
-                    <option value="2025">2025</option>
-                    <option value="2024">2024</option>
-                    <option value="2023">2023</option>
-                    <option value="2020">2020</option>
-                    <option value="1999">1999</option>
-                </select>
+                <div class="year-range-group">
+                    <span>Year:</span>
+                    <input type="number" id="yearFrom" placeholder="From" min="1900" max="2030">
+                    <span class="year-divider">-</span>
+                    <input type="number" id="yearTo" placeholder="To" min="1900" max="2030">
+                </div>
 
-                <select class="filter-select">
+                <select class="filter-select" id="movieSortSelect">
                     <option value="vote_count.desc" selected>Most popular</option>
                     <option value="vote_average.desc">Highest rated</option>
                     <option value="primary_release_date.desc">Newest</option>

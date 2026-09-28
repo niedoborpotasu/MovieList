@@ -65,18 +65,31 @@ async function fetchMovies(isAppend = false) {
     }
 
     const searchInput = document.querySelector('.search-box-large input');
-    const selects = document.querySelectorAll('.filter-row select');
+    const genreSelect = document.getElementById('movieGenreSelect');
+    const sortSelect = document.getElementById('movieSortSelect');
+    const yearFromInput = document.getElementById('yearFrom');
+    const yearToInput = document.getElementById('yearTo');
 
     const query = searchInput ? searchInput.value.trim() : '';
-    const genreId = selects[0] ? selects[0].value : '';
-    const year = selects[1] ? selects[1].value : '';
-    const sortBy = (selects[2] && selects[2].value) ? selects[2].value : 'vote_count.desc';
+    const selectedGenre = genreSelect ? genreSelect.value : '';
+    const sortBy = sortSelect ? sortSelect.value : 'vote_count.desc';
+    const yearFrom = yearFromInput ? yearFromInput.value.trim() : '';
+    const yearTo = yearToInput ? yearToInput.value.trim() : '';
 
     const params = new URLSearchParams();
     params.append('page', currentPage);
     if (query) params.append('query', query);
-    if (genreId) params.append('genreId', genreId);
-    if (year) params.append('year', year);
+
+    if (selectedGenre === 'anime') {
+        params.append('genreId', '16');
+        params.append('originalLanguage', 'ja');
+    } else if (selectedGenre) {
+        params.append('genreId', selectedGenre);
+    }
+
+    if (yearFrom) params.append('yearFrom', yearFrom);
+    if (yearTo) params.append('yearTo', yearTo);
+
     params.append('sortBy', sortBy);
     if (sortBy === 'vote_average.desc') {
         params.append('minVotes', 1000);
@@ -103,19 +116,36 @@ async function fetchMovies(isAppend = false) {
 
 function initMoviesPage() {
     const searchInput = document.querySelector('.search-box-large input');
-    const selects = document.querySelectorAll('.filter-row select');
+    const genreSelect = document.getElementById('movieGenreSelect');
+    const sortSelect = document.getElementById('movieSortSelect');
+    const yearFromInput = document.getElementById('yearFrom');
+    const yearToInput = document.getElementById('yearTo');
     const loadMoreBtn = document.getElementById('loadMoreBtn');
 
     let debounceTimer;
-    if (searchInput) {
-        searchInput.addEventListener('input', () => {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => fetchMovies(false), 350);
-        });
+    function debouncedFetch() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => fetchMovies(false), 350);
     }
 
-    for (const select of selects) {
-        select.addEventListener('change', () => fetchMovies(false));
+    if (searchInput) {
+        searchInput.addEventListener('input', debouncedFetch);
+    }
+
+    if (genreSelect) {
+        genreSelect.addEventListener('change', () => fetchMovies(false));
+    }
+
+    if (sortSelect) {
+        sortSelect.addEventListener('change', () => fetchMovies(false));
+    }
+
+    if (yearFromInput) {
+        yearFromInput.addEventListener('input', debouncedFetch);
+    }
+
+    if (yearToInput) {
+        yearToInput.addEventListener('input', debouncedFetch);
     }
 
     if (loadMoreBtn) {

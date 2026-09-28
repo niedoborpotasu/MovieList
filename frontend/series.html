@@ -15,10 +15,11 @@
             </div>
 
             <div class="filter-row">
-                <select class="filter-select">
+                <select class="filter-select" id="seriesGenreSelect">
                     <option value="">All genres</option>
-                    <option value="10759">Action & Adventure</option>
+                    <option value="anime">Anime</option>
                     <option value="16">Animation</option>
+                    <option value="10759">Action & Adventure</option>
                     <option value="35">Comedy</option>
                     <option value="80">Crime</option>
                     <option value="99">Documentary</option>
@@ -27,20 +28,14 @@
                     <option value="10765">Sci-Fi & Fantasy</option>
                 </select>
 
-                <select class="filter-select">
-                    <option value="">All years</option>
-                    <option value="2026">2026</option>
-                    <option value="2025">2025</option>
-                    <option value="2024">2024</option>
-                    <option value="2023">2023</option>
-                    <option value="2022">2022</option>
-                    <option value="2020">2020</option>
-                    <option value="2015">2015</option>
-                    <option value="2010">2010</option>
-                    <option value="2000">2000</option>
-                </select>
+                <div class="year-range-group">
+                    <span>Year:</span>
+                    <input type="number" id="seriesYearFrom" placeholder="From" min="1900" max="2030">
+                    <span class="year-divider">-</span>
+                    <input type="number" id="seriesYearTo" placeholder="To" min="1900" max="2030">
+                </div>
 
-                <select class="filter-select">
+                <select class="filter-select" id="seriesSortSelect">
                     <option value="vote_count.desc" selected>Most popular</option>
                     <option value="vote_average.desc">Highest rated</option>
                     <option value="first_air_date.desc">Newest</option>

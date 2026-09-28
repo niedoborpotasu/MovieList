@@ -322,6 +322,61 @@ html::-webkit-scrollbar {
 .filter-row {
   display: flex;
   gap: 15px;
+  flex-wrap: wrap;
+}
+
+.year-range-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  padding: 6px 14px;
+  border-radius: 20px;
+  flex: 1;
+  min-width: 170px;
+  transition: 0.2s ease;
+}
+.year-range-group:focus-within {
+  border-color: #F59E0B;
+}
+.year-range-group span {
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 500;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+}
+.year-range-group input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  width: 60px;
+  text-align: center;
+}
+.year-range-group input::-moz-placeholder {
+  color: #94A3B8;
+  opacity: 0.6;
+}
+.year-range-group input::placeholder {
+  color: #94A3B8;
+  opacity: 0.6;
+}
+.year-range-group input::-webkit-outer-spin-button, .year-range-group input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.year-range-group input {
+  -moz-appearance: textfield;
+}
+.year-range-group .year-divider {
+  color: #94A3B8;
+  opacity: 0.5;
+  font-size: 13px;
 }
 
 .movies-results-grid {
