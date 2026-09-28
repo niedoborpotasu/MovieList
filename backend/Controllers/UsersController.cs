@@ -72,6 +72,12 @@ public class UsersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<UserDto>> CreateUser([FromBody] CreateUserDto dto)
     {
+        var passwordError = ValidatePassword(dto.Password);
+        if (passwordError != null)
+        {
+            return BadRequest(passwordError);
+        }
+
         var emailExists = await _context.Users.AnyAsync(u => u.Email == dto.Email);
         if (emailExists)
         {
@@ -236,5 +242,45 @@ public class UsersController : ControllerBase
         };
 
         return Ok(result);
+    }
+
+    private static string? ValidatePassword(string? password)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return "Password is required.";
+        }
+
+        var missing = new List<string>();
+        if (password.Length < 8)
+        {
+            missing.Add("at least 8 characters");
+        }
+        if (!password.Any(char.IsUpper))
+        {
+            missing.Add("at least 1 uppercase letter");
+        }
+        if (!password.Any(char.IsLower))
+        {
+            missing.Add("at least 1 lowercase letter");
+        }
+        if (!password.Any(char.IsDigit))
+        {
+            missing.Add("at least 1 number");
+        }
+
+        if (missing.Count == 0)
+        {
+            return null;
+        }
+
+        if (missing.Count == 1)
+        {
+            return $"Password must contain {missing[0]}.";
+        }
+
+        var last = missing[^1];
+        var allExceptLast = string.Join(", ", missing.Take(missing.Count - 1));
+        return $"Password must contain {allExceptLast} and {last}.";
     }
 }

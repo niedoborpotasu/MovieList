@@ -8,6 +8,37 @@ function showMessage(text, isError) {
     box.style.display = 'block';
 }
 
+function validatePassword(password) {
+    if (!password) {
+        return 'Password is required.';
+    }
+
+    var missing = [];
+    if (password.length < 8) {
+        missing.push('at least 8 characters');
+    }
+    if (!/[A-Z]/.test(password)) {
+        missing.push('at least 1 uppercase letter');
+    }
+    if (!/[a-z]/.test(password)) {
+        missing.push('at least 1 lowercase letter');
+    }
+    if (!/[0-9]/.test(password)) {
+        missing.push('at least 1 number');
+    }
+
+    if (missing.length === 0) {
+        return null;
+    }
+
+    if (missing.length === 1) {
+        return 'Password must contain ' + missing[0] + '.';
+    }
+
+    var last = missing.pop();
+    return 'Password must contain ' + missing.join(', ') + ' and ' + last + '.';
+}
+
 function initAuthTabs() {
     var tabLoginBtn = document.getElementById('tabLoginBtn');
     var tabRegisterBtn = document.getElementById('tabRegisterBtn');
@@ -44,6 +75,12 @@ function initAuthForms() {
             var email = document.getElementById('registerEmail').value.trim();
             var password = document.getElementById('registerPassword').value;
 
+            var passwordError = validatePassword(password);
+            if (passwordError) {
+                showMessage(passwordError, true);
+                return;
+            }
+
             try {
                 var response = await fetch(USERS_API_URL, {
                     method: 'POST',
@@ -57,6 +94,22 @@ function initAuthForms() {
 
                 if (!response.ok) {
                     var errText = await response.text();
+                    try {
+                        var parsed = JSON.parse(errText);
+                        if (parsed.errors) {
+                            var messages = [];
+                            for (var key in parsed.errors) {
+                                if (Array.isArray(parsed.errors[key])) {
+                                    messages.push(parsed.errors[key].join(' '));
+                                }
+                            }
+                            if (messages.length > 0) {
+                                errText = messages.join(' ');
+                            }
+                        } else if (parsed.title) {
+                            errText = parsed.title;
+                        }
+                    } catch (e) {}
                     showMessage(errText || 'Registration failed. Try again.', true);
                     return;
                 }
@@ -113,11 +166,6 @@ function initAuthForms() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    var user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
-    if (user && localStorage.getItem('loggedOut') !== 'true') {
-        window.location.href = 'user.html';
-        return;
-    }
     initAuthTabs();
     initAuthForms();
 });

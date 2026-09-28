@@ -31,14 +31,13 @@ function applyUserPhotos(user) {
     var profileBanner = document.getElementById('profileBanner');
     var bannerPreview = document.getElementById('bannerPreview');
 
-    if (user.avatarUrl) {
-        if (profileAvatar) profileAvatar.src = user.avatarUrl;
-        if (avatarPreview) avatarPreview.src = user.avatarUrl;
-    }
-    if (user.bannerUrl) {
-        if (profileBanner) profileBanner.src = user.bannerUrl;
-        if (bannerPreview) bannerPreview.src = user.bannerUrl;
-    }
+    var avatarUrl = (user && user.avatarUrl) ? user.avatarUrl : 'img/user_pfp.png';
+    var bannerUrl = (user && user.bannerUrl) ? user.bannerUrl : 'img/banner.png';
+
+    if (profileAvatar) profileAvatar.src = avatarUrl;
+    if (avatarPreview) avatarPreview.src = avatarUrl;
+    if (profileBanner) profileBanner.src = bannerUrl;
+    if (bannerPreview) bannerPreview.src = bannerUrl;
 }
 
 function applyUserData(user) {
