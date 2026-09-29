@@ -4,15 +4,7 @@ function getCurrentUser() {
         return null;
     }
     try {
-        var user = JSON.parse(userJson);
-        if (user) {
-            var raw = JSON.stringify(user).toLowerCase();
-            if (raw.includes('stark') || raw.includes('ironman')) {
-                localStorage.removeItem('currentUser');
-                return null;
-            }
-        }
-        return user;
+        return JSON.parse(userJson);
     } catch (e) {
         return null;
     }
