@@ -32,4 +32,11 @@ public class MoviesController : ControllerBase
             }
             return Ok(movie);
         }
+
+        [HttpGet("genres")]
+        public async Task<IActionResult> GetGenres()
+        {
+            var genres = await _tmdbService.GetMovieGenresAsync();
+            return Ok(genres);
+        }
 }

@@ -154,4 +154,48 @@ public class TmdbService
         var response = await _httpClient.GetFromJsonAsync<TmdbSeasonDetailsDto>($"tv/{tvId}/season/{seasonNumber}");
         return response;
     }
+
+    public async Task<List<GenreDto>> GetMovieGenresAsync()
+    {
+        var response = await _httpClient.GetFromJsonAsync<TmdbGenreResponseDto>("genre/movie/list");
+        var list = new List<GenreDto>();
+        if (response?.Genres != null)
+        {
+            foreach (var g in response.Genres)
+            {
+                list.Add(new GenreDto { Id = g.Id.ToString(), Name = g.Name });
+                if (g.Name.Equals("Animation", StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(new GenreDto { Id = "anime", Name = "Anime" });
+                }
+            }
+        }
+        if (list.All(x => x.Id != "anime"))
+        {
+            list.Insert(0, new GenreDto { Id = "anime", Name = "Anime" });
+        }
+        return list;
+    }
+
+    public async Task<List<GenreDto>> GetTvGenresAsync()
+    {
+        var response = await _httpClient.GetFromJsonAsync<TmdbGenreResponseDto>("genre/tv/list");
+        var list = new List<GenreDto>();
+        if (response?.Genres != null)
+        {
+            foreach (var g in response.Genres)
+            {
+                list.Add(new GenreDto { Id = g.Id.ToString(), Name = g.Name });
+                if (g.Name.Equals("Animation", StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(new GenreDto { Id = "anime", Name = "Anime" });
+                }
+            }
+        }
+        if (list.All(x => x.Id != "anime"))
+        {
+            list.Insert(0, new GenreDto { Id = "anime", Name = "Anime" });
+        }
+        return list;
+    }
 }

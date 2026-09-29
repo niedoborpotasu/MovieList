@@ -152,7 +152,26 @@ function initMoviesPage() {
         loadMoreBtn.addEventListener('click', () => fetchMovies(true));
     }
 
+    loadMovieGenres();
     fetchMovies(false);
+}
+
+async function loadMovieGenres() {
+    const genreSelect = document.getElementById('movieGenreSelect');
+    if (!genreSelect) return;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/genres`);
+        if (!response.ok) return;
+        const genres = await response.json();
+        for (const g of genres) {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.textContent = g.name;
+            genreSelect.appendChild(opt);
+        }
+    } catch (e) {
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function() {

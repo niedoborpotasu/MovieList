@@ -43,4 +43,11 @@ public class SeriesController : ControllerBase
         }
         return Ok(season);
     }
+
+    [HttpGet("genres")]
+    public async Task<IActionResult> GetGenres()
+    {
+        var genres = await _tmdbService.GetTvGenresAsync();
+        return Ok(genres);
+    }
 }
