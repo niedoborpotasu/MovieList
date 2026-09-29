@@ -1,6 +1,14 @@
-const API_BASE_URL = 'http://localhost:5131/api/series';
+const SERIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.series) || 'http://localhost:5131/api/series';
 
 let currentPage = 1;
+
+function setGridStatus(container, text) {
+    container.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'grid-status-message';
+    p.textContent = text;
+    container.appendChild(p);
+}
 
 function createSeriesCard(s) {
     const title = s.name || s.title || 'Series';
@@ -16,19 +24,68 @@ function createSeriesCard(s) {
         ? 'https://image.tmdb.org/t/p/w500' + posterPath 
         : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(title);
 
-    return '<a href="series-details.html?id=' + s.id + '" class="movie-card" data-id="' + s.id + '">' +
-        '<img src="' + posterSrc + '" alt="' + title + '">' +
-        '<div class="movie-overlay">' +
-            '<div class="overlay-top">' +
-                '<span class="movie-votes">' + votes + ' votes</span>' +
-                '<span class="movie-rating">' + rating + '/10</span>' +
-            '</div>' +
-            '<div class="overlay-bottom">' +
-                '<h3>' + title + '</h3>' +
-                '<span class="movie-year">' + year + '</span>' +
-            '</div>' +
-        '</div>' +
-    '</a>';
+    const template = document.getElementById('movieCardTemplate');
+    if (template) {
+        const card = template.content.firstElementChild.cloneNode(true);
+        card.href = `series-details.html?id=${s.id}`;
+        card.dataset.id = s.id;
+
+        const img = card.querySelector('img');
+        if (img) {
+            img.src = posterSrc;
+            img.alt = title;
+        }
+
+        const votesEl = card.querySelector('.movie-votes');
+        if (votesEl) votesEl.textContent = `${votes} votes`;
+
+        const ratingEl = card.querySelector('.movie-rating');
+        if (ratingEl) ratingEl.textContent = `${rating}/10`;
+
+        const titleEl = card.querySelector('.overlay-bottom h3');
+        if (titleEl) titleEl.textContent = title;
+
+        const yearEl = card.querySelector('.movie-year');
+        if (yearEl) yearEl.textContent = year;
+
+        return card;
+    }
+
+    const card = document.createElement('a');
+    card.href = `series-details.html?id=${s.id}`;
+    card.className = 'movie-card';
+    card.dataset.id = s.id;
+
+    const img = document.createElement('img');
+    img.src = posterSrc;
+    img.alt = title;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'movie-overlay';
+
+    const overlayTop = document.createElement('div');
+    overlayTop.className = 'overlay-top';
+    const votesSpan = document.createElement('span');
+    votesSpan.className = 'movie-votes';
+    votesSpan.textContent = `${votes} votes`;
+    const ratingSpan = document.createElement('span');
+    ratingSpan.className = 'movie-rating';
+    ratingSpan.textContent = `${rating}/10`;
+    overlayTop.append(votesSpan, ratingSpan);
+
+    const overlayBottom = document.createElement('div');
+    overlayBottom.className = 'overlay-bottom';
+    const titleH3 = document.createElement('h3');
+    titleH3.textContent = title;
+    const yearSpan = document.createElement('span');
+    yearSpan.className = 'movie-year';
+    yearSpan.textContent = year;
+    overlayBottom.append(titleH3, yearSpan);
+
+    overlay.append(overlayTop, overlayBottom);
+    card.append(img, overlay);
+
+    return card;
 }
 
 function renderBrowseSeries(seriesList, isAppend) {
@@ -36,19 +93,16 @@ function renderBrowseSeries(seriesList, isAppend) {
     if (!container) return;
 
     if (!isAppend && (!seriesList || seriesList.length === 0)) {
-        container.innerHTML = '<p>No series match the criteria...</p>';
+        setGridStatus(container, 'No series match the criteria...');
         return;
     }
 
-    let html = '';
-    for (const s of seriesList) {
-        html += createSeriesCard(s);
-    }
+    const cards = (seriesList || []).map(createSeriesCard);
 
     if (isAppend) {
-        container.insertAdjacentHTML('beforeend', html);
+        container.append(...cards);
     } else {
-        container.innerHTML = html;
+        container.replaceChildren(...cards);
     }
 }
 
@@ -61,8 +115,8 @@ async function fetchSeries(isAppend = false) {
         currentPage++;
     } else {
         currentPage = 1;
-        container.innerHTML = '<p>Loading series...</p>';
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+        setGridStatus(container, 'Loading series...');
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 
     const searchInput = document.querySelector('.search-box-large input');
@@ -97,7 +151,7 @@ async function fetchSeries(isAppend = false) {
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}?${params.toString()}`);
+        const response = await fetch(`${SERIES_API_URL}?${params.toString()}`);
         if (!response.ok) {
             throw new Error('API error');
         }
@@ -105,13 +159,13 @@ async function fetchSeries(isAppend = false) {
         renderBrowseSeries(seriesList, isAppend);
 
         if (loadMoreBtn) {
-            loadMoreBtn.style.display = (seriesList && seriesList.length === 20) ? 'inline-block' : 'none';
+            loadMoreBtn.classList.toggle('is-hidden', !(seriesList && seriesList.length === 20));
         }
-    } catch (err) {
+    } catch {
         if (!isAppend) {
-            container.innerHTML = '<p>Error loading series. Make sure backend is running on http://localhost:5131.</p>';
+            setGridStatus(container, 'Error loading series. Make sure backend is running on http://localhost:5131.');
         }
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 }
 
@@ -162,7 +216,7 @@ async function loadSeriesGenres() {
     if (!genreSelect) return;
 
     try {
-        const response = await fetch(`${API_BASE_URL}/genres`);
+        const response = await fetch(`${SERIES_API_URL}/genres`);
         if (!response.ok) return;
         const genres = await response.json();
         for (const g of genres) {
@@ -171,10 +225,10 @@ async function loadSeriesGenres() {
             opt.textContent = g.name;
             genreSelect.appendChild(opt);
         }
-    } catch (e) {
+    } catch {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     initSeriesPage();
 });

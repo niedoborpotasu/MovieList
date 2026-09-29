@@ -1,8 +1,89 @@
-const API_BASE_URL = 'http://localhost:5131/api/series';
+const SERIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.series) || 'http://localhost:5131/api/series';
+const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
+
+let currentSeries = null;
+let currentPosterSrc = '';
+let statusMsgTimeout = null;
+
+function showRankingStatus(text, isError) {
+    const msg = document.getElementById('rankingStatusMsg');
+    if (!msg) return;
+
+    clearTimeout(statusMsgTimeout);
+    msg.textContent = text;
+    msg.className = `ranking-status-msg is-visible ${isError ? 'error' : 'success'}`;
+
+    statusMsgTimeout = setTimeout(() => {
+        msg.classList.remove('is-visible');
+    }, 2500);
+}
+
+function createCastCard(actor) {
+    const template = document.getElementById('castCardTemplate');
+    const photoPath = actor.profile_path || actor.profilePath;
+    const actorName = actor.name || 'Unknown';
+    const characterName = actor.character || 'Actor';
+
+    if (template) {
+        const card = template.content.firstElementChild.cloneNode(true);
+        const img = card.querySelector('.cast-avatar');
+        const placeholder = card.querySelector('.cast-avatar-placeholder');
+        const nameEl = card.querySelector('.cast-name');
+        const charEl = card.querySelector('.cast-character');
+
+        if (photoPath && img) {
+            img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
+            img.alt = actorName;
+        } else if (img && placeholder) {
+            img.classList.add('is-hidden');
+            placeholder.textContent = actorName.charAt(0);
+            placeholder.classList.remove('is-hidden');
+        }
+
+        if (nameEl) nameEl.textContent = actorName;
+        if (charEl) charEl.textContent = characterName;
+
+        return card;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'cast-card';
+
+    if (photoPath) {
+        const img = document.createElement('img');
+        img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
+        img.alt = actorName;
+        img.className = 'cast-avatar';
+        card.appendChild(img);
+    } else {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'cast-avatar-placeholder';
+        placeholder.textContent = actorName.charAt(0);
+        card.appendChild(placeholder);
+    }
+
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'cast-name';
+    nameDiv.textContent = actorName;
+
+    const charDiv = document.createElement('div');
+    charDiv.className = 'cast-character';
+    charDiv.textContent = characterName;
+
+    card.append(nameDiv, charDiv);
+    return card;
+}
 
 function renderSeriesDetails(series) {
-    const container = document.getElementById('seriesDetailsContainer');
-    if (!container) return;
+    currentSeries = series;
+
+    const loadingEl = document.getElementById('seriesLoading');
+    const errorEl = document.getElementById('seriesError');
+    const heroEl = document.getElementById('seriesHero');
+    const castSection = document.getElementById('seriesCastSection');
+    const castGrid = document.getElementById('seriesCastGrid');
+
+    if (!heroEl) return;
 
     const title = series.name || series.title || 'Series';
     document.title = `${title} - MovieList`;
@@ -23,13 +104,39 @@ function renderSeriesDetails(series) {
     const rating = voteAvg !== undefined && voteAvg !== null ? Number(voteAvg).toFixed(1) : 'N/A';
     const votes = voteCnt !== undefined && voteCnt !== null ? Number(voteCnt).toLocaleString() : '0';
 
-    const posterSrc = posterPath 
+    currentPosterSrc = posterPath 
         ? 'https://image.tmdb.org/t/p/w500' + posterPath 
         : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(title);
 
-    let genresHtml = '';
-    if (series.genres && series.genres.length > 0) {
-        genresHtml = series.genres.map(g => `<span class="genre-tag">${g.name}</span>`).join('');
+    const posterImg = document.getElementById('seriesPoster');
+    if (posterImg) {
+        posterImg.src = currentPosterSrc;
+        posterImg.alt = title;
+    }
+
+    const titleEl = document.getElementById('seriesTitle');
+    if (titleEl) titleEl.textContent = title;
+
+    const yearEl = document.getElementById('seriesYear');
+    if (yearEl) yearEl.textContent = year;
+
+    const runtimeEl = document.getElementById('seriesRuntime');
+    if (runtimeEl) runtimeEl.textContent = seasonsInfo;
+
+    const ratingEl = document.getElementById('seriesRating');
+    if (ratingEl) ratingEl.textContent = `${rating} / 10 (${votes} votes)`;
+
+    const genresRow = document.getElementById('seriesGenres');
+    if (genresRow) {
+        genresRow.replaceChildren();
+        if (series.genres && series.genres.length > 0) {
+            for (const g of series.genres) {
+                const tag = document.createElement('span');
+                tag.className = 'genre-tag';
+                tag.textContent = g.name;
+                genresRow.appendChild(tag);
+            }
+        }
     }
 
     let creatorName = 'Not specified';
@@ -41,181 +148,135 @@ function renderSeriesDetails(series) {
             creatorName = creator.name;
         }
     }
+    const creatorEl = document.getElementById('seriesCreator');
+    if (creatorEl) creatorEl.textContent = creatorName;
 
-    let castHtml = '';
-    if (series.credits && series.credits.cast && series.credits.cast.length > 0) {
-        const topCast = series.credits.cast.slice(0, 8);
-        castHtml = `
-            <div class="cast-section">
-                <h2>Top Cast</h2>
-                <div class="cast-grid">
-                    ${topCast.map(actor => {
-                        const photoPath = actor.profile_path || actor.profilePath;
-                        const avatarHtml = photoPath
-                            ? `<img src="https://image.tmdb.org/t/p/w185${photoPath}" alt="${actor.name}" class="cast-avatar">`
-                            : `<div class="cast-avatar-placeholder">${actor.name.charAt(0)}</div>`;
-                        return `
-                            <div class="cast-card">
-                                ${avatarHtml}
-                                <div class="cast-name">${actor.name}</div>
-                                <div class="cast-character">${actor.character || 'Actor'}</div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            </div>
-        `;
+    const overviewEl = document.getElementById('seriesOverview');
+    if (overviewEl) overviewEl.textContent = overview;
+
+    if (castSection && castGrid) {
+        castGrid.replaceChildren();
+        if (series.credits && series.credits.cast && series.credits.cast.length > 0) {
+            const topCast = series.credits.cast.slice(0, 8);
+            for (const actor of topCast) {
+                castGrid.appendChild(createCastCard(actor));
+            }
+            castSection.classList.remove('is-hidden');
+        } else {
+            castSection.classList.add('is-hidden');
+        }
     }
 
-    container.innerHTML = `
-        <div class="movie-details-hero">
-            <div class="movie-poster-box">
-                <img src="${posterSrc}" alt="${title}" class="movie-poster-large">
-            </div>
+    if (loadingEl) loadingEl.classList.add('is-hidden');
+    if (errorEl) errorEl.classList.add('is-hidden');
+    heroEl.classList.remove('is-hidden');
+}
 
-            <div class="movie-info-panel">
-                <div class="movie-header-group">
-                    <h1 class="movie-title">${title}</h1>
-                    <div class="movie-meta-row">
-                        <span class="movie-year">${year}</span>
-                        <span class="movie-dot">•</span>
-                        <span class="movie-runtime">${seasonsInfo}</span>
-                        <span class="movie-dot">•</span>
-                        <span class="movie-rating-badge">${rating} / 10 (${votes} votes)</span>
-                    </div>
-                </div>
+function showDetailsError(message, buttonText = 'Back to series', buttonHref = 'series.html') {
+    const loadingEl = document.getElementById('seriesLoading');
+    const errorEl = document.getElementById('seriesError');
+    const errorText = document.getElementById('seriesErrorText');
+    const heroEl = document.getElementById('seriesHero');
+    const castSection = document.getElementById('seriesCastSection');
 
-                <div class="movie-genres-row">
-                    ${genresHtml}
-                </div>
+    if (loadingEl) loadingEl.classList.add('is-hidden');
+    if (heroEl) heroEl.classList.add('is-hidden');
+    if (castSection) castSection.classList.add('is-hidden');
 
-                <div class="movie-director">
-                    <strong>Creator:</strong> <span>${creatorName}</span>
-                </div>
-
-                <div class="movie-actions-row">
-                    <select id="rankingStatusSelect" class="add-to-ranking-select">
-                        <option value="Watching">Watching</option>
-                        <option value="Completed">Completed</option>
-                        <option value="To Watch" selected>To Watch</option>
-                        <option value="Dropped">Dropped</option>
-                    </select>
-                    <input type="number" id="rankingRatingInput" class="add-to-ranking-rating" placeholder="Rating (1-10)" min="1" max="10" step="0.1">
-                    <button id="addToRankingBtn" class="add-to-ranking-btn">+ Add to my ranking</button>
-                    <span id="rankingStatusMsg" class="ranking-status-msg" style="display: none;">Added to ranking!</span>
-                </div>
-
-                <div class="movie-synopsis-section">
-                    <h3>Overview</h3>
-                    <p>${overview}</p>
-                </div>
-            </div>
-        </div>
-
-        ${castHtml}
-    `;
-
-    const addBtn = document.getElementById('addToRankingBtn');
-    const msg = document.getElementById('rankingStatusMsg');
-    const statusSelect = document.getElementById('rankingStatusSelect');
-    const ratingInput = document.getElementById('rankingRatingInput');
-    if (addBtn && msg) {
-        addBtn.addEventListener('click', async function() {
-            const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
-            if (!currentUser) {
-                msg.textContent = 'Please sign in to add to ranking.';
-                msg.style.color = '#EF4444';
-                msg.style.display = 'inline-block';
-                setTimeout(function() {
-                    window.location.href = 'login.html';
-                }, 1500);
-                return;
-            }
-
-            const selectedStatus = statusSelect ? statusSelect.value : 'To Watch';
-            let parsedRating = null;
-            if (ratingInput && ratingInput.value.trim() !== '') {
-                const val = parseFloat(ratingInput.value.trim());
-                if (isNaN(val) || val < 1 || val > 10) {
-                    msg.textContent = 'Rating must be between 1 and 10.';
-                    msg.style.color = '#EF4444';
-                    msg.style.display = 'inline-block';
-                    setTimeout(function() {
-                        msg.style.display = 'none';
-                    }, 2500);
-                    return;
-                }
-                parsedRating = Math.round(val * 10) / 10;
-            }
-
-            try {
-                const res = await fetch('http://localhost:5131/api/ranking', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        userId: currentUser.id,
-                        title: title,
-                        poster: posterSrc,
-                        year: firstAirDate ? parseInt(firstAirDate.split('-')[0], 10) : null,
-                        watchStatus: selectedStatus,
-                        rating: parsedRating
-                    })
-                });
-
-                if (!res.ok) {
-                    const errText = await res.text();
-                    throw new Error(errText || 'Failed to add to ranking');
-                }
-
-                msg.textContent = 'Added to ranking!';
-                msg.style.color = '#A3E635';
-                msg.style.display = 'inline-block';
-            } catch (err) {
-                msg.textContent = err.message || 'Failed to add to ranking.';
-                msg.style.color = '#EF4444';
-                msg.style.display = 'inline-block';
-            }
-            setTimeout(function() {
-                msg.style.display = 'none';
-            }, 2500);
-        });
+    if (errorEl) {
+        if (errorText) errorText.textContent = message;
+        const btn = errorEl.querySelector('.movie-error-btn');
+        if (btn) {
+            btn.textContent = buttonText;
+            btn.href = buttonHref;
+        }
+        errorEl.classList.remove('is-hidden');
     }
 }
 
 async function fetchSeriesDetails() {
-    const container = document.getElementById('seriesDetailsContainer');
-    if (!container) return;
-
     const params = new URLSearchParams(window.location.search);
     const seriesId = params.get('id');
 
     if (!seriesId) {
-        container.innerHTML = `
-            <div class="movie-error">
-                <p>No series specified.</p>
-                <a href="series.html" class="btn-primary" style="display: inline-block; margin-top: 15px;">Browse series</a>
-            </div>
-        `;
+        showDetailsError('No series specified.', 'Browse series', 'series.html');
         return;
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}/${seriesId}`);
+        const response = await fetch(`${SERIES_API_URL}/${seriesId}`);
         if (!response.ok) {
             throw new Error('Series not found');
         }
         const series = await response.json();
         renderSeriesDetails(series);
-    } catch (err) {
-        container.innerHTML = `
-            <div class="movie-error">
-                <p>Unable to load series details. Please ensure the backend is running on http://localhost:5131.</p>
-                <a href="series.html" class="btn-primary" style="display: inline-block; margin-top: 15px;">Back to series</a>
-            </div>
-        `;
+    } catch {
+        showDetailsError('Unable to load series details. Please ensure the backend is running on http://localhost:5131.', 'Back to series', 'series.html');
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function initAddToRanking() {
+    const addBtn = document.getElementById('addToRankingBtn');
+    const statusSelect = document.getElementById('rankingStatusSelect');
+    const ratingInput = document.getElementById('rankingRatingInput');
+
+    if (!addBtn) return;
+
+    addBtn.addEventListener('click', async () => {
+        if (!currentSeries) return;
+
+        const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+        if (!currentUser) {
+            showRankingStatus('Please sign in to add to ranking.', true);
+            setTimeout(() => {
+                window.location.href = 'login.html';
+            }, 1500);
+            return;
+        }
+
+        const selectedStatus = statusSelect ? statusSelect.value : 'To Watch';
+        let parsedRating = null;
+
+        if (ratingInput && ratingInput.value.trim() !== '') {
+            const val = parseFloat(ratingInput.value.trim());
+            if (isNaN(val) || val < 1 || val > 10) {
+                showRankingStatus('Rating must be between 1 and 10.', true);
+                return;
+            }
+            parsedRating = Math.round(val * 10) / 10;
+        }
+
+        const title = currentSeries.name || currentSeries.title || 'Series';
+        const firstAirDate = currentSeries.first_air_date || currentSeries.firstAirDate;
+        const yearVal = firstAirDate ? parseInt(firstAirDate.split('-')[0], 10) : null;
+
+        try {
+            const res = await fetch(RANKING_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId: currentUser.id,
+                    title: title,
+                    poster: currentPosterSrc,
+                    year: yearVal,
+                    watchStatus: selectedStatus,
+                    rating: parsedRating
+                })
+            });
+
+            if (!res.ok) {
+                const errText = await res.text();
+                throw new Error(errText || 'Failed to add to ranking');
+            }
+
+            showRankingStatus('Added to ranking!', false);
+        } catch (err) {
+            showRankingStatus(err.message || 'Failed to add to ranking.', true);
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initAddToRanking();
     fetchSeriesDetails();
 });

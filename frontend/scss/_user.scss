@@ -421,6 +421,14 @@
 .photo-status-msg {
   font-size: 12px;
   min-height: 16px;
+
+  &.is-visible {
+    display: block;
+  }
+
+  &.mt-sm {
+    margin-top: 10px;
+  }
 }
 
 .photo-status-msg.info {
@@ -434,3 +442,8 @@
 .photo-status-msg.error {
   color: #EF4444;
 }
+
+.file-input-hidden {
+  display: none;
+}
+

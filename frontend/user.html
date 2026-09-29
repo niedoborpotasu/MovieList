@@ -173,7 +173,7 @@
                                 </div>
                                 <div class="photo-upload-controls">
                                     <label for="avatarFileInput" class="photo-upload-file-btn">Choose Avatar</label>
-                                    <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
+                                    <input type="file" id="avatarFileInput" accept="image/*" class="file-input-hidden">
                                     <span id="avatarFileName" class="photo-filename">No file chosen</span>
                                     <button type="button" id="uploadAvatarBtn" class="photo-submit-btn" disabled>Upload to Cloud</button>
                                 </div>
@@ -187,7 +187,7 @@
                                 </div>
                                 <div class="photo-upload-controls">
                                     <label for="bannerFileInput" class="photo-upload-file-btn">Choose Banner</label>
-                                    <input type="file" id="bannerFileInput" accept="image/*" style="display:none">
+                                    <input type="file" id="bannerFileInput" accept="image/*" class="file-input-hidden">
                                     <span id="bannerFileName" class="photo-filename">No file chosen</span>
                                     <button type="button" id="uploadBannerBtn" class="photo-submit-btn" disabled>Upload to Cloud</button>
                                 </div>
@@ -214,7 +214,7 @@
 
                         <div class="settings-actions">
                             <button type="submit" class="settings-save-btn">Save Changes</button>
-                            <div id="settingsStatusMsg" class="photo-status-msg" style="display:none; margin-top: 10px;"></div>
+                            <div id="settingsStatusMsg" class="photo-status-msg mt-sm"></div>
                         </div>
                     </form>
 
@@ -228,6 +228,22 @@
         </div>
     </main>
 
+    <template id="userMovieCardTemplate">
+        <div class="user-movie-card" data-ranking-id="" data-media-id="">
+            <div class="user-movie-poster">
+                <img src="" alt="" class="user-movie-poster-img">
+                <span class="user-movie-poster-placeholder is-hidden">Poster</span>
+            </div>
+            <div class="user-movie-info">
+                <h3></h3>
+                <p class="movie-status-tag"></p>
+                <div class="movie-rating-badge">Rating: <strong></strong></div>
+            </div>
+            <button type="button" class="edit-movie-btn">Edit</button>
+        </div>
+    </template>
+
+    <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/header.js"></script>
     <script src="js/ranking.js"></script>

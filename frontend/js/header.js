@@ -1,18 +1,32 @@
 function updateHeaderAuth() {
-    var navActions = document.querySelector('.nav-actions');
+    const navActions = document.querySelector('.nav-actions');
     if (!navActions) return;
 
-    var user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    navActions.replaceChildren();
 
     if (user) {
-        var avatarSrc = (user && user.avatarUrl) ? user.avatarUrl : 'img/user_pfp.png';
-        navActions.innerHTML = '<a href="user.html" class="user-link"><img src="' + avatarSrc + '" class="user-logo" alt="Profile"></a>';
+        const link = document.createElement('a');
+        link.href = 'user.html';
+        link.className = 'user-link';
+
+        const img = document.createElement('img');
+        img.src = (user && user.avatarUrl) ? user.avatarUrl : 'img/user_pfp.png';
+        img.className = 'user-logo';
+        img.alt = 'Profile';
+
+        link.appendChild(img);
+        navActions.appendChild(link);
     } else {
-        navActions.innerHTML = '<a href="login.html" class="btn-signin">Sign In</a>';
+        const link = document.createElement('a');
+        link.href = 'login.html';
+        link.className = 'btn-signin';
+        link.textContent = 'Sign In';
+        navActions.appendChild(link);
     }
 
-    var currentPage = window.location.pathname.split('/').pop() || 'index.html';
-    var navLinks = document.querySelectorAll('.nav-links a');
+    const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    const navLinks = document.querySelectorAll('.nav-links a');
     for (const link of navLinks) {
         if (link.getAttribute('href') === currentPage) {
             link.classList.add('active');
@@ -22,23 +36,23 @@ function updateHeaderAuth() {
     }
 }
 
-function loadHeader() {
-    var headerElement = document.getElementById('main-header');
+async function loadHeader() {
+    const headerElement = document.getElementById('main-header');
     if (!headerElement) return;
 
-    fetch('header.html')
-        .then(function(response) {
-            return response.text();
-        })
-        .then(function(data) {
-            headerElement.innerHTML = data;
-            updateHeaderAuth();
-        })
-        .catch(function(error) {
-            console.error('Error loading header:', error);
-        });
+    try {
+        const response = await fetch('header.html');
+        if (!response.ok) {
+            throw new Error(`Failed to load header: ${response.status}`);
+        }
+        const data = await response.text();
+        headerElement.innerHTML = data;
+        updateHeaderAuth();
+    } catch (error) {
+        console.error('Error loading header:', error);
+    }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     loadHeader();
 });

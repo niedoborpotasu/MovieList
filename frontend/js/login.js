@@ -1,11 +1,11 @@
-const USERS_API_URL = 'http://localhost:5131/api/users';
+const USERS_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.users) || 'http://localhost:5131/api/users';
 
 function showMessage(text, isError) {
-    var box = document.getElementById('authMessage');
+    const box = document.getElementById('authMessage');
     if (!box) return;
     box.textContent = text;
-    box.className = 'auth-message ' + (isError ? 'error' : 'success');
-    box.style.display = 'block';
+    box.className = `auth-message ${isError ? 'error' : 'success'}`;
+    box.classList.remove('is-hidden');
 }
 
 function validatePassword(password) {
@@ -13,7 +13,7 @@ function validatePassword(password) {
         return 'Password is required.';
     }
 
-    var missing = [];
+    const missing = [];
     if (password.length < 8) {
         missing.push('at least 8 characters');
     }
@@ -32,73 +32,77 @@ function validatePassword(password) {
     }
 
     if (missing.length === 1) {
-        return 'Password must contain ' + missing[0] + '.';
+        return `Password must contain ${missing[0]}.`;
     }
 
-    var last = missing.pop();
-    return 'Password must contain ' + missing.join(', ') + ' and ' + last + '.';
+    const last = missing.pop();
+    return `Password must contain ${missing.join(', ')} and ${last}.`;
 }
 
 function initAuthTabs() {
-    var tabLoginBtn = document.getElementById('tabLoginBtn');
-    var tabRegisterBtn = document.getElementById('tabRegisterBtn');
-    var loginForm = document.getElementById('loginForm');
-    var registerForm = document.getElementById('registerForm');
-    var messageBox = document.getElementById('authMessage');
+    const tabLoginBtn = document.getElementById('tabLoginBtn');
+    const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const messageBox = document.getElementById('authMessage');
 
     if (!tabLoginBtn || !tabRegisterBtn) return;
 
-    tabLoginBtn.addEventListener('click', function() {
+    tabLoginBtn.addEventListener('click', () => {
         tabLoginBtn.classList.add('active');
         tabRegisterBtn.classList.remove('active');
-        if (loginForm) loginForm.style.display = 'flex';
-        if (registerForm) registerForm.style.display = 'none';
-        if (messageBox) messageBox.style.display = 'none';
+        if (loginForm) loginForm.classList.remove('is-hidden');
+        if (registerForm) registerForm.classList.add('is-hidden');
+        if (messageBox) messageBox.classList.add('is-hidden');
     });
 
-    tabRegisterBtn.addEventListener('click', function() {
+    tabRegisterBtn.addEventListener('click', () => {
         tabRegisterBtn.classList.add('active');
         tabLoginBtn.classList.remove('active');
-        if (registerForm) registerForm.style.display = 'flex';
-        if (loginForm) loginForm.style.display = 'none';
-        if (messageBox) messageBox.style.display = 'none';
+        if (registerForm) registerForm.classList.remove('is-hidden');
+        if (loginForm) loginForm.classList.add('is-hidden');
+        if (messageBox) messageBox.classList.add('is-hidden');
     });
 }
 
 function initAuthForms() {
-    var registerForm = document.getElementById('registerForm');
+    const registerForm = document.getElementById('registerForm');
     if (registerForm) {
-        registerForm.addEventListener('submit', async function(e) {
+        registerForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            var username = document.getElementById('registerUsername').value.trim();
-            var email = document.getElementById('registerEmail').value.trim();
-            var password = document.getElementById('registerPassword').value;
+            const usernameInput = document.getElementById('registerUsername');
+            const emailInput = document.getElementById('registerEmail');
+            const passwordInput = document.getElementById('registerPassword');
 
-            var passwordError = validatePassword(password);
+            const username = usernameInput ? usernameInput.value.trim() : '';
+            const email = emailInput ? emailInput.value.trim() : '';
+            const password = passwordInput ? passwordInput.value : '';
+
+            const passwordError = validatePassword(password);
             if (passwordError) {
                 showMessage(passwordError, true);
                 return;
             }
 
             try {
-                var response = await fetch(USERS_API_URL, {
+                const response = await fetch(USERS_API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        username: username,
-                        email: email,
-                        password: password
+                        username,
+                        email,
+                        password
                     })
                 });
 
                 if (!response.ok) {
-                    var errText = await response.text();
+                    let errText = await response.text();
                     try {
-                        var parsed = JSON.parse(errText);
+                        const parsed = JSON.parse(errText);
                         if (parsed.errors) {
-                            var messages = [];
-                            for (var key in parsed.errors) {
+                            const messages = [];
+                            for (const key in parsed.errors) {
                                 if (Array.isArray(parsed.errors[key])) {
                                     messages.push(parsed.errors[key].join(' '));
                                 }
@@ -109,63 +113,65 @@ function initAuthForms() {
                         } else if (parsed.title) {
                             errText = parsed.title;
                         }
-                    } catch (e) {}
+                    } catch {
+                    }
                     showMessage(errText || 'Registration failed. Try again.', true);
                     return;
                 }
 
-                var createdUser = await response.json();
+                const createdUser = await response.json();
                 if (typeof setCurrentUser === 'function') {
                     setCurrentUser(createdUser);
                 }
                 showMessage('Account created successfully! Redirecting...', false);
-                setTimeout(function() {
+                setTimeout(() => {
                     window.location.href = 'user.html';
                 }, 1000);
-            } catch (err) {
+            } catch {
                 showMessage('Could not connect to backend server on http://localhost:5131.', true);
             }
         });
     }
 
-    var loginForm = document.getElementById('loginForm');
+    const loginForm = document.getElementById('loginForm');
     if (loginForm) {
-        loginForm.addEventListener('submit', async function(e) {
+        loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            var email = document.getElementById('loginEmail').value.trim().toLowerCase();
-            var password = document.getElementById('loginPassword').value;
+            const emailInput = document.getElementById('loginEmail');
+            const passwordInput = document.getElementById('loginPassword');
+
+            const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+            const password = passwordInput ? passwordInput.value : '';
 
             try {
-                var response = await fetch(USERS_API_URL);
+                const response = await fetch(USERS_API_URL);
                 if (!response.ok) {
                     throw new Error('Could not fetch users');
                 }
 
-                var users = await response.json();
-                var matchedUser = users.find(function(u) {
-                    return u.email && u.email.toLowerCase() === email;
-                });
+                const users = await response.json();
+                const matchedUser = users.find((u) => u.email && u.email.toLowerCase() === email);
 
                 if (matchedUser) {
                     if (typeof setCurrentUser === 'function') {
                         setCurrentUser(matchedUser);
                     }
                     showMessage('Logged in successfully! Redirecting...', false);
-                    setTimeout(function() {
+                    setTimeout(() => {
                         window.location.href = 'user.html';
                     }, 800);
                 } else {
                     showMessage('No user found with this email address.', true);
                 }
-            } catch (err) {
+            } catch {
                 showMessage('Could not connect to backend server on http://localhost:5131.', true);
             }
         });
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     initAuthTabs();
     initAuthForms();
 });

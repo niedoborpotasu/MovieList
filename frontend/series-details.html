@@ -10,10 +10,72 @@
 
     <main class="container">
         <div id="seriesDetailsContainer" class="movie-details-wrapper">
-            <div class="movie-loading">Loading series details...</div>
+            <div id="seriesLoading" class="movie-loading">Loading series details...</div>
+
+            <div id="seriesError" class="movie-error is-hidden">
+                <p id="seriesErrorText">Unable to load series details. Please ensure the backend is running on http://localhost:5131.</p>
+                <a href="series.html" class="btn-primary movie-error-btn">Back to series</a>
+            </div>
+
+            <div id="seriesHero" class="movie-details-hero is-hidden">
+                <div class="movie-poster-box">
+                    <img id="seriesPoster" src="" alt="Series Poster" class="movie-poster-large">
+                </div>
+
+                <div class="movie-info-panel">
+                    <div class="movie-header-group">
+                        <h1 id="seriesTitle" class="movie-title">Series Details</h1>
+                        <div class="movie-meta-row">
+                            <span id="seriesYear" class="movie-year">N/A</span>
+                            <span class="movie-dot">•</span>
+                            <span id="seriesRuntime" class="movie-runtime">Series</span>
+                            <span class="movie-dot">•</span>
+                            <span id="seriesRating" class="movie-rating-badge">N/A</span>
+                        </div>
+                    </div>
+
+                    <div id="seriesGenres" class="movie-genres-row"></div>
+
+                    <div class="movie-director">
+                        <strong>Creator:</strong> <span id="seriesCreator">Not specified</span>
+                    </div>
+
+                    <div class="movie-actions-row">
+                        <select id="rankingStatusSelect" class="add-to-ranking-select">
+                            <option value="Watching">Watching</option>
+                            <option value="Completed">Completed</option>
+                            <option value="To Watch" selected>To Watch</option>
+                            <option value="Dropped">Dropped</option>
+                        </select>
+                        <input type="number" id="rankingRatingInput" class="add-to-ranking-rating" placeholder="Rating (1-10)" min="1" max="10" step="0.1">
+                        <button id="addToRankingBtn" class="add-to-ranking-btn">+ Add to my ranking</button>
+                        <span id="rankingStatusMsg" class="ranking-status-msg">Added to ranking!</span>
+                    </div>
+
+                    <div class="movie-synopsis-section">
+                        <h3>Overview</h3>
+                        <p id="seriesOverview"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="seriesCastSection" class="cast-section is-hidden">
+                <h2>Top Cast</h2>
+                <div id="seriesCastGrid" class="cast-grid"></div>
+            </div>
         </div>
     </main>
 
+    <template id="castCardTemplate">
+        <div class="cast-card">
+            <img src="" alt="" class="cast-avatar">
+            <div class="cast-avatar-placeholder is-hidden"></div>
+            <div class="cast-name"></div>
+            <div class="cast-character"></div>
+        </div>
+    </template>
+
+    <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/header.js"></script>
     <script src="js/series-details.js"></script>

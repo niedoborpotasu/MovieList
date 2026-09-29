@@ -121,3 +121,26 @@
     opacity: 0.85;
   }
 }
+
+.is-hidden {
+  display: none !important;
+}
+
+.load-more-container {
+  text-align: center;
+  margin: 32px 0;
+}
+
+.grid-status-message {
+  color: #94A3B8;
+  font-size: 15px;
+  padding: 20px 0;
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.movie-error-btn {
+  display: inline-block;
+  margin-top: 15px;
+}
+

@@ -155,9 +155,21 @@
 }
 
 .ranking-status-msg {
-  color: #A3E635;
+  display: none;
   font-weight: 600;
   font-size: 14px;
+
+  &.is-visible {
+    display: inline-block;
+  }
+
+  &.success {
+    color: #A3E635;
+  }
+
+  &.error {
+    color: #EF4444;
+  }
 }
 
 .movie-synopsis-section {

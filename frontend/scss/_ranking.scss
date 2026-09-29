@@ -194,6 +194,10 @@
   justify-content: center;
   z-index: 1000;
   display: none;
+
+  &.is-open {
+    display: flex;
+  }
 }
 
 .movie-modal {
@@ -276,3 +280,10 @@
   background-color: #2E3A4E;
   color: #ffffff;
 }
+
+.ranking-message {
+  color: #D8E3ED;
+  padding: 20px;
+  grid-column: 1 / -1;
+}
+

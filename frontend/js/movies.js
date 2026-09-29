@@ -1,6 +1,14 @@
-const API_BASE_URL = 'http://localhost:5131/api/movies';
+const MOVIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.movies) || 'http://localhost:5131/api/movies';
 
 let currentPage = 1;
+
+function setGridStatus(container, text) {
+    container.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'grid-status-message';
+    p.textContent = text;
+    container.appendChild(p);
+}
 
 function createMovieCard(m) {
     const posterPath = m.poster_path || m.posterPath;
@@ -15,19 +23,68 @@ function createMovieCard(m) {
         ? 'https://image.tmdb.org/t/p/w500' + posterPath 
         : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(m.title || 'Movie');
 
-    return '<a href="movie-details.html?id=' + m.id + '" class="movie-card" data-id="' + m.id + '">' +
-        '<img src="' + posterSrc + '" alt="' + (m.title || '') + '">' +
-        '<div class="movie-overlay">' +
-            '<div class="overlay-top">' +
-                '<span class="movie-votes">' + votes + ' votes</span>' +
-                '<span class="movie-rating">' + rating + '/10</span>' +
-            '</div>' +
-            '<div class="overlay-bottom">' +
-                '<h3>' + (m.title || '') + '</h3>' +
-                '<span class="movie-year">' + year + '</span>' +
-            '</div>' +
-        '</div>' +
-    '</a>';
+    const template = document.getElementById('movieCardTemplate');
+    if (template) {
+        const card = template.content.firstElementChild.cloneNode(true);
+        card.href = `movie-details.html?id=${m.id}`;
+        card.dataset.id = m.id;
+
+        const img = card.querySelector('img');
+        if (img) {
+            img.src = posterSrc;
+            img.alt = m.title || 'Movie';
+        }
+
+        const votesEl = card.querySelector('.movie-votes');
+        if (votesEl) votesEl.textContent = `${votes} votes`;
+
+        const ratingEl = card.querySelector('.movie-rating');
+        if (ratingEl) ratingEl.textContent = `${rating}/10`;
+
+        const titleEl = card.querySelector('.overlay-bottom h3');
+        if (titleEl) titleEl.textContent = m.title || '';
+
+        const yearEl = card.querySelector('.movie-year');
+        if (yearEl) yearEl.textContent = year;
+
+        return card;
+    }
+
+    const card = document.createElement('a');
+    card.href = `movie-details.html?id=${m.id}`;
+    card.className = 'movie-card';
+    card.dataset.id = m.id;
+
+    const img = document.createElement('img');
+    img.src = posterSrc;
+    img.alt = m.title || '';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'movie-overlay';
+
+    const overlayTop = document.createElement('div');
+    overlayTop.className = 'overlay-top';
+    const votesSpan = document.createElement('span');
+    votesSpan.className = 'movie-votes';
+    votesSpan.textContent = `${votes} votes`;
+    const ratingSpan = document.createElement('span');
+    ratingSpan.className = 'movie-rating';
+    ratingSpan.textContent = `${rating}/10`;
+    overlayTop.append(votesSpan, ratingSpan);
+
+    const overlayBottom = document.createElement('div');
+    overlayBottom.className = 'overlay-bottom';
+    const titleH3 = document.createElement('h3');
+    titleH3.textContent = m.title || '';
+    const yearSpan = document.createElement('span');
+    yearSpan.className = 'movie-year';
+    yearSpan.textContent = year;
+    overlayBottom.append(titleH3, yearSpan);
+
+    overlay.append(overlayTop, overlayBottom);
+    card.append(img, overlay);
+
+    return card;
 }
 
 function renderBrowseMovies(moviesList, isAppend) {
@@ -35,19 +92,16 @@ function renderBrowseMovies(moviesList, isAppend) {
     if (!container) return;
 
     if (!isAppend && (!moviesList || moviesList.length === 0)) {
-        container.innerHTML = '<p>No movies match the criteria...</p>';
+        setGridStatus(container, 'No movies match the criteria...');
         return;
     }
 
-    let html = '';
-    for (const m of moviesList) {
-        html += createMovieCard(m);
-    }
+    const cards = (moviesList || []).map(createMovieCard);
 
     if (isAppend) {
-        container.insertAdjacentHTML('beforeend', html);
+        container.append(...cards);
     } else {
-        container.innerHTML = html;
+        container.replaceChildren(...cards);
     }
 }
 
@@ -60,8 +114,8 @@ async function fetchMovies(isAppend = false) {
         currentPage++;
     } else {
         currentPage = 1;
-        container.innerHTML = '<p>Loading movies...</p>';
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+        setGridStatus(container, 'Loading movies...');
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 
     const searchInput = document.querySelector('.search-box-large input');
@@ -96,7 +150,7 @@ async function fetchMovies(isAppend = false) {
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}?${params.toString()}`);
+        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`);
         if (!response.ok) {
             throw new Error('API error');
         }
@@ -104,13 +158,13 @@ async function fetchMovies(isAppend = false) {
         renderBrowseMovies(movies, isAppend);
 
         if (loadMoreBtn) {
-            loadMoreBtn.style.display = (movies && movies.length === 20) ? 'inline-block' : 'none';
+            loadMoreBtn.classList.toggle('is-hidden', !(movies && movies.length === 20));
         }
-    } catch (err) {
+    } catch {
         if (!isAppend) {
-            container.innerHTML = '<p>Error loading movies. Make sure backend is running on http://localhost:5131.</p>';
+            setGridStatus(container, 'Error loading movies. Make sure backend is running on http://localhost:5131.');
         }
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 }
 
@@ -161,7 +215,7 @@ async function loadMovieGenres() {
     if (!genreSelect) return;
 
     try {
-        const response = await fetch(`${API_BASE_URL}/genres`);
+        const response = await fetch(`${MOVIES_API_URL}/genres`);
         if (!response.ok) return;
         const genres = await response.json();
         for (const g of genres) {
@@ -170,10 +224,10 @@ async function loadMovieGenres() {
             opt.textContent = g.name;
             genreSelect.appendChild(opt);
         }
-    } catch (e) {
+    } catch {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     initMoviesPage();
 });

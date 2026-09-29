@@ -1735,4 +1735,67 @@ main.container p {
 .auth-message.success {
   background-color: #10B981;
   color: #ffffff;
-}/*# sourceMappingURL=styles.css.map */
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+.load-more-container {
+  text-align: center;
+  margin: 32px 0;
+}
+
+.grid-status-message {
+  color: #94A3B8;
+  font-size: 15px;
+  padding: 20px 0;
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.movie-error-btn {
+  display: inline-block;
+  margin-top: 15px;
+}
+
+.ranking-status-msg {
+  display: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ranking-status-msg.is-visible {
+  display: inline-block;
+}
+
+.ranking-status-msg.success {
+  color: #A3E635;
+}
+
+.ranking-status-msg.error {
+  color: #EF4444;
+}
+
+.movie-modal-backdrop.is-open {
+  display: flex;
+}
+
+.ranking-message {
+  color: #D8E3ED;
+  padding: 20px;
+  grid-column: 1 / -1;
+}
+
+.photo-status-msg.is-visible {
+  display: block;
+}
+
+.photo-status-msg.mt-sm {
+  margin-top: 10px;
+}
+
+.file-input-hidden {
+  display: none;
+}
+/*# sourceMappingURL=styles.css.map */

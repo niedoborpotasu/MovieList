@@ -15,7 +15,7 @@
                 <button type="button" id="tabRegisterBtn" class="auth-tab-btn">Create Account</button>
             </div>
 
-            <div id="authMessage" class="auth-message" style="display: none;"></div>
+            <div id="authMessage" class="auth-message is-hidden"></div>
 
             <form id="loginForm" class="auth-form">
                 <div class="auth-group">
@@ -31,7 +31,7 @@
                 <button type="submit" class="auth-submit-btn">Sign In</button>
             </form>
 
-            <form id="registerForm" class="auth-form" style="display: none;">
+            <form id="registerForm" class="auth-form is-hidden">
                 <div class="auth-group">
                     <label for="registerUsername">Username</label>
                     <input type="text" id="registerUsername" class="auth-input" placeholder="Choose a username" required>
@@ -53,6 +53,7 @@
         </div>
     </main>
 
+    <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/header.js"></script>
     <script src="js/login.js"></script>

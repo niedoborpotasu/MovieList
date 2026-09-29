@@ -9,7 +9,7 @@
     <header id="main-header"></header>
     <main>
         <div class="hero-banner">
-            <img src="img/banner.png">
+            <img src="img/banner.png" alt="MovieList Banner">
         </div>
 
         <div class="trending-section container">
@@ -23,16 +23,30 @@
             </div>
             <div class="trending-main">
                 <div class="movies-grid" id="moviesGrid"></div>
-                <div class="load-more-container" style="text-align: center; margin: 30px 0;">
-                    <button id="homeLoadMoreBtn" class="load-more-btn" style="display: none;">Load more movies</button>
+                <div class="load-more-container">
+                    <button id="homeLoadMoreBtn" class="load-more-btn is-hidden">Load more movies</button>
                 </div>
             </div>
         </div>
-
-
-
     </main>
 
+    <template id="movieCardTemplate">
+        <a href="" class="movie-card" data-id="">
+            <img src="" alt="">
+            <div class="movie-overlay">
+                <div class="overlay-top">
+                    <span class="movie-votes"></span>
+                    <span class="movie-rating"></span>
+                </div>
+                <div class="overlay-bottom">
+                    <h3></h3>
+                    <span class="movie-year"></span>
+                </div>
+            </div>
+        </a>
+    </template>
+
+    <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/header.js"></script>
     <script src="js/home.js"></script>

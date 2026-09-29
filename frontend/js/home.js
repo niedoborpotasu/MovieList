@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5131/api/movies';
+const MOVIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.movies) || 'http://localhost:5131/api/movies';
 
 let homePage = 1;
 let currentHomeFilter = 'today';
@@ -23,6 +23,14 @@ function switchFilter(filterType) {
     loadHomeMovies(filterType, false);
 }
 
+function setGridStatus(grid, text) {
+    grid.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'grid-status-message';
+    p.textContent = text;
+    grid.appendChild(p);
+}
+
 function createHomeMovieCard(m) {
     const posterPath = m.poster_path || m.posterPath;
     const releaseDate = m.release_date || m.releaseDate;
@@ -36,19 +44,68 @@ function createHomeMovieCard(m) {
         ? 'https://image.tmdb.org/t/p/w500' + posterPath 
         : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(m.title || 'Movie');
 
-    return '<a href="movie-details.html?id=' + m.id + '" class="movie-card" data-id="' + m.id + '">' +
-        '<img src="' + posterSrc + '" alt="' + (m.title || '') + '">' +
-        '<div class="movie-overlay">' +
-            '<div class="overlay-top">' +
-                '<span class="movie-votes">' + votes + ' votes</span>' +
-                '<span class="movie-rating">' + rating + '/10</span>' +
-            '</div>' +
-            '<div class="overlay-bottom">' +
-                '<h3>' + (m.title || '') + '</h3>' +
-                '<span class="movie-year">' + year + '</span>' +
-            '</div>' +
-        '</div>' +
-    '</a>';
+    const template = document.getElementById('movieCardTemplate');
+    if (template) {
+        const card = template.content.firstElementChild.cloneNode(true);
+        card.href = `movie-details.html?id=${m.id}`;
+        card.dataset.id = m.id;
+
+        const img = card.querySelector('img');
+        if (img) {
+            img.src = posterSrc;
+            img.alt = m.title || 'Movie';
+        }
+
+        const votesEl = card.querySelector('.movie-votes');
+        if (votesEl) votesEl.textContent = `${votes} votes`;
+
+        const ratingEl = card.querySelector('.movie-rating');
+        if (ratingEl) ratingEl.textContent = `${rating}/10`;
+
+        const titleEl = card.querySelector('.overlay-bottom h3');
+        if (titleEl) titleEl.textContent = m.title || '';
+
+        const yearEl = card.querySelector('.movie-year');
+        if (yearEl) yearEl.textContent = year;
+
+        return card;
+    }
+
+    const card = document.createElement('a');
+    card.href = `movie-details.html?id=${m.id}`;
+    card.className = 'movie-card';
+    card.dataset.id = m.id;
+
+    const img = document.createElement('img');
+    img.src = posterSrc;
+    img.alt = m.title || '';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'movie-overlay';
+
+    const overlayTop = document.createElement('div');
+    overlayTop.className = 'overlay-top';
+    const votesSpan = document.createElement('span');
+    votesSpan.className = 'movie-votes';
+    votesSpan.textContent = `${votes} votes`;
+    const ratingSpan = document.createElement('span');
+    ratingSpan.className = 'movie-rating';
+    ratingSpan.textContent = `${rating}/10`;
+    overlayTop.append(votesSpan, ratingSpan);
+
+    const overlayBottom = document.createElement('div');
+    overlayBottom.className = 'overlay-bottom';
+    const titleH3 = document.createElement('h3');
+    titleH3.textContent = m.title || '';
+    const yearSpan = document.createElement('span');
+    yearSpan.className = 'movie-year';
+    yearSpan.textContent = year;
+    overlayBottom.append(titleH3, yearSpan);
+
+    overlay.append(overlayTop, overlayBottom);
+    card.append(img, overlay);
+
+    return card;
 }
 
 async function loadHomeMovies(filterType, isAppend = false) {
@@ -61,14 +118,8 @@ async function loadHomeMovies(filterType, isAppend = false) {
         homePage++;
     } else {
         homePage = 1;
-        const savedScrollY = window.scrollY;
-        const currentHeight = grid.offsetHeight;
-        if (currentHeight > 0) {
-            grid.style.minHeight = currentHeight + 'px';
-        }
-        grid.innerHTML = '<p>Loading movies...</p>';
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
-        window.scrollTo({ top: savedScrollY });
+        setGridStatus(grid, 'Loading movies...');
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 
     const params = new URLSearchParams();
@@ -84,37 +135,32 @@ async function loadHomeMovies(filterType, isAppend = false) {
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}?${params.toString()}`);
+        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`);
         if (!response.ok) {
             throw new Error('API error');
         }
         const movies = await response.json();
 
-        let html = '';
-        for (const m of movies) {
-            html += createHomeMovieCard(m);
-        }
+        const cardElements = (movies || []).map(createHomeMovieCard);
 
         if (isAppend) {
-            grid.insertAdjacentHTML('beforeend', html);
+            grid.append(...cardElements);
         } else {
-            grid.innerHTML = html;
-            grid.style.minHeight = '';
+            grid.replaceChildren(...cardElements);
         }
 
         if (loadMoreBtn) {
-            loadMoreBtn.style.display = (movies && movies.length === 20) ? 'inline-block' : 'none';
+            loadMoreBtn.classList.toggle('is-hidden', !(movies && movies.length === 20));
         }
-    } catch (err) {
+    } catch {
         if (!isAppend) {
-            grid.innerHTML = '<p>Error loading movies. Make sure backend is running on http://localhost:5131.</p>';
-            grid.style.minHeight = '';
+            setGridStatus(grid, 'Error loading movies. Make sure backend is running on http://localhost:5131.');
         }
-        if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', () => {
     const loadMoreBtn = document.getElementById('homeLoadMoreBtn');
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', () => loadHomeMovies(currentHomeFilter, true));

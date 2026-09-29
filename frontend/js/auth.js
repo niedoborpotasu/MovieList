@@ -1,11 +1,11 @@
 function getCurrentUser() {
-    var userJson = localStorage.getItem('currentUser');
+    const userJson = localStorage.getItem('currentUser');
     if (!userJson) {
         return null;
     }
     try {
         return JSON.parse(userJson);
-    } catch (e) {
+    } catch {
         return null;
     }
 }
@@ -22,7 +22,7 @@ function logoutUser() {
 }
 
 function requireAuth() {
-    var user = getCurrentUser();
+    const user = getCurrentUser();
     if (!user) {
         window.location.href = 'login.html';
     }

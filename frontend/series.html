@@ -35,11 +35,28 @@
         </div>
 
         <div class="movies-results-grid"></div>
-        <div class="load-more-container" style="text-align: center; margin: 35px 0;">
-            <button id="loadMoreBtn" class="load-more-btn" style="display: none;">Load more series</button>
+        <div class="load-more-container">
+            <button id="loadMoreBtn" class="load-more-btn is-hidden">Load more series</button>
         </div>
     </main>
 
+    <template id="movieCardTemplate">
+        <a href="" class="movie-card" data-id="">
+            <img src="" alt="">
+            <div class="movie-overlay">
+                <div class="overlay-top">
+                    <span class="movie-votes"></span>
+                    <span class="movie-rating"></span>
+                </div>
+                <div class="overlay-bottom">
+                    <h3></h3>
+                    <span class="movie-year"></span>
+                </div>
+            </div>
+        </a>
+    </template>
+
+    <script src="js/config.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/header.js"></script>
     <script src="js/series.js"></script>

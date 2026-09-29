@@ -1,0 +1,8 @@
+const API_BASE_URL = 'http://localhost:5131/api';
+
+const API_ENDPOINTS = {
+    movies: `${API_BASE_URL}/movies`,
+    series: `${API_BASE_URL}/series`,
+    ranking: `${API_BASE_URL}/ranking`,
+    users: `${API_BASE_URL}/users`
+};
