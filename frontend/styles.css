@@ -1798,4 +1798,208 @@ main.container p {
 .file-input-hidden {
   display: none;
 }
+
+.seasons-section {
+  margin-top: 40px;
+  margin-bottom: 30px;
+}
+.seasons-section h2 {
+  font-size: 24px;
+  color: #ffffff;
+  margin-bottom: 18px;
+}
+
+.seasons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.season-item {
+  background-color: #161D2A;
+  border: 1px solid #2E3A4E;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.season-item:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+.season-item.is-open {
+  border-color: #F59E0B;
+}
+.season-item.is-open .season-chevron {
+  transform: rotate(90deg);
+  color: #F59E0B;
+}
+
+.season-header {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  color: #ffffff;
+  text-align: left;
+  gap: 16px;
+  transition: background-color 0.2s ease;
+}
+.season-header:hover {
+  background-color: rgba(31, 41, 58, 0.5);
+}
+
+.season-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.season-chevron {
+  font-size: 13px;
+  color: #94A3B8;
+  display: inline-block;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.season-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.season-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.season-meta {
+  font-size: 14px;
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.season-episodes {
+  border-top: 1px solid #2E3A4E;
+  background-color: #121824;
+  padding: 16px 20px;
+}
+
+.season-loading,
+.season-error,
+.season-empty-msg {
+  padding: 16px 0;
+  font-size: 14px;
+  color: #94A3B8;
+  text-align: center;
+}
+
+.season-error {
+  color: #EF4444;
+}
+
+.episodes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.episode-card {
+  display: flex;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(46, 58, 78, 0.6);
+}
+.episode-card:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.episode-still-box {
+  width: 160px;
+  height: 90px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.episode-still {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.episode-still-placeholder {
+  font-size: 13px;
+  color: #94A3B8;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.episode-details {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.episode-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.episode-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.episode-rating {
+  font-size: 13px;
+  color: #FFD700;
+  background: rgba(255, 215, 0, 0.15);
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.episode-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: #94A3B8;
+}
+
+.episode-overview {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #94A3B8;
+  margin-top: 2px;
+}
+
+@media (max-width: 680px) {
+  .episode-card {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .episode-still-box {
+    width: 100%;
+    height: 180px;
+  }
+}
+
 /*# sourceMappingURL=styles.css.map */

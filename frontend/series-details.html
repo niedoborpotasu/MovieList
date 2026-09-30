@@ -59,12 +59,56 @@
                 </div>
             </div>
 
+            <div id="seriesSeasonsSection" class="seasons-section is-hidden">
+                <h2>Seasons & Episodes</h2>
+                <div id="seriesSeasonsList" class="seasons-list"></div>
+            </div>
+
             <div id="seriesCastSection" class="cast-section is-hidden">
                 <h2>Top Cast</h2>
                 <div id="seriesCastGrid" class="cast-grid"></div>
             </div>
         </div>
     </main>
+
+    <template id="seasonItemTemplate">
+        <div class="season-item">
+            <button type="button" class="season-header">
+                <div class="season-header-left">
+                    <span class="season-chevron">▶</span>
+                    <span class="season-name"></span>
+                </div>
+                <div class="season-header-right">
+                    <span class="season-meta"></span>
+                </div>
+            </button>
+            <div class="season-episodes is-hidden">
+                <div class="season-loading is-hidden">Loading episodes...</div>
+                <div class="season-error is-hidden">Failed to load episodes.</div>
+                <div class="episodes-list"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="episodeCardTemplate">
+        <div class="episode-card">
+            <div class="episode-still-box">
+                <img src="" alt="" class="episode-still">
+                <div class="episode-still-placeholder is-hidden"></div>
+            </div>
+            <div class="episode-details">
+                <div class="episode-header-row">
+                    <h4 class="episode-title"></h4>
+                    <span class="episode-rating is-hidden"></span>
+                </div>
+                <div class="episode-meta-row">
+                    <span class="episode-air-date"></span>
+                    <span class="episode-runtime"></span>
+                </div>
+                <p class="episode-overview"></p>
+            </div>
+        </div>
+    </template>
 
     <template id="castCardTemplate">
         <div class="cast-card">
