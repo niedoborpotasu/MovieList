@@ -28,10 +28,28 @@ Accept: application/json
 GET {{backend_HostAddress}}/api/series/1396/season/1
 Accept: application/json
 
-### Ranking - get user ranking
-GET {{backend_HostAddress}}/api/ranking?userId=1
+### Auth - login (paste returned token into @jwt below)
+@jwt = PASTE_JWT_TOKEN_HERE
+
+POST {{backend_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "Password123"
+}
+
+### Auth - current user
+GET {{backend_HostAddress}}/api/auth/me
+Authorization: Bearer {{jwt}}
 Accept: application/json
 
-### Users - list
+### Ranking - get current user ranking
+GET {{backend_HostAddress}}/api/ranking
+Authorization: Bearer {{jwt}}
+Accept: application/json
+
+### Users - list (Admin only)
 GET {{backend_HostAddress}}/api/users
+Authorization: Bearer {{jwt}}
 Accept: application/json

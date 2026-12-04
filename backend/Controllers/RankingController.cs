@@ -1,5 +1,7 @@
 namespace backend.Controllers;
 
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using backend.Data;
@@ -8,6 +10,7 @@ using backend.DTOs;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class RankingController : ControllerBase
 {
     private readonly AppDbContext _context;
@@ -15,6 +18,12 @@ public class RankingController : ControllerBase
     public RankingController(AppDbContext context)
     {
         _context = context;
+    }
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
     }
 
     private static WatchStatus ParseWatchStatus(string status)
@@ -56,16 +65,16 @@ public class RankingController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<RankingItemDto>>> GetRanking([FromQuery] int? userId)
+    public async Task<ActionResult<IEnumerable<RankingItemDto>>> GetRanking()
     {
-        if (!userId.HasValue)
+        if (!TryGetCurrentUserId(out var currentUserId))
         {
-            return Ok(new List<RankingItemDto>());
+            return Unauthorized();
         }
 
         var items = await _context.UserMediaItems
             .Include(u => u.MediaItem)
-            .Where(u => u.UserId == userId.Value)
+            .Where(u => u.UserId == currentUserId)
             .Select(u => new RankingItemDto
             {
                 Id = u.Id,
@@ -86,10 +95,15 @@ public class RankingController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<RankingItemDto>> AddToRanking([FromBody] AddRankingDto dto)
     {
-        var userExists = await _context.Users.AnyAsync(u => u.Id == dto.UserId);
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var userExists = await _context.Users.AnyAsync(u => u.Id == currentUserId);
         if (!userExists)
         {
-            return BadRequest("User not found.");
+            return Unauthorized("User not found.");
         }
 
         var parsedMediaType = ParseMediaType(dto.MediaType);
@@ -108,7 +122,7 @@ public class RankingController : ControllerBase
         }
 
         var userMedia = await _context.UserMediaItems
-            .FirstOrDefaultAsync(u => u.UserId == dto.UserId && u.MediaItemId == media.Id);
+            .FirstOrDefaultAsync(u => u.UserId == currentUserId && u.MediaItemId == media.Id);
 
         var parsedStatus = ParseWatchStatus(dto.WatchStatus);
 
@@ -116,7 +130,7 @@ public class RankingController : ControllerBase
         {
             userMedia = new UserMediaItem
             {
-                UserId = dto.UserId,
+                UserId = currentUserId,
                 MediaItemId = media.Id,
                 WatchStatus = parsedStatus,
                 Rating = dto.Rating,
@@ -159,6 +173,11 @@ public class RankingController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<RankingItemDto>> UpdateRanking(int id, [FromBody] UpdateRankingDto dto)
     {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
         var userMedia = await _context.UserMediaItems
             .Include(u => u.MediaItem)
             .FirstOrDefaultAsync(u => u.Id == id);
@@ -166,6 +185,11 @@ public class RankingController : ControllerBase
         if (userMedia == null)
         {
             return NotFound();
+        }
+
+        if (userMedia.UserId != currentUserId && !User.IsInRole("Admin"))
+        {
+            return Forbid();
         }
 
         userMedia.WatchStatus = ParseWatchStatus(dto.WatchStatus);
@@ -196,10 +220,20 @@ public class RankingController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteFromRanking(int id)
     {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
         var userMedia = await _context.UserMediaItems.FindAsync(id);
         if (userMedia == null)
         {
             return NotFound();
+        }
+
+        if (userMedia.UserId != currentUserId && !User.IsInRole("Admin"))
+        {
+            return Forbid();
         }
 
         _context.UserMediaItems.Remove(userMedia);

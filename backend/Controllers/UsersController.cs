@@ -1,5 +1,7 @@
 namespace backend.Controllers;
 
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -10,20 +12,35 @@ using backend.Services;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class UsersController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly PasswordHasher<User> _passwordHasher;
     private readonly PhotoService _photoService;
+    private readonly TokenService _tokenService;
 
-    public UsersController(AppDbContext context, PhotoService photoService)
+    public UsersController(AppDbContext context, PhotoService photoService, TokenService tokenService)
     {
         _context = context;
         _passwordHasher = new PasswordHasher<User>();
         _photoService = photoService;
+        _tokenService = tokenService;
+    }
+
+    private bool CanAccessUser(int targetUserId)
+    {
+        if (User.IsInRole("Admin"))
+        {
+            return true;
+        }
+
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out var currentUserId) && currentUserId == targetUserId;
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<IEnumerable<UserDto>>> GetUsers()
     {
         var users = await _context.Users
@@ -46,6 +63,11 @@ public class UsersController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<UserDto>> GetUser(int id)
     {
+        if (!CanAccessUser(id))
+        {
+            return Forbid();
+        }
+
         var user = await _context.Users
             .Where(u => u.Id == id)
             .Select(u => new UserDto
@@ -70,7 +92,8 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<UserDto>> CreateUser([FromBody] CreateUserDto dto)
+    [AllowAnonymous]
+    public async Task<ActionResult<AuthResponseDto>> CreateUser([FromBody] CreateUserDto dto)
     {
         var passwordError = ValidatePassword(dto.Password);
         if (passwordError != null)
@@ -78,13 +101,16 @@ public class UsersController : ControllerBase
             return BadRequest(passwordError);
         }
 
-        var emailExists = await _context.Users.AnyAsync(u => u.Email == dto.Email);
+        var trimmedEmail = dto.Email.Trim();
+        var trimmedUsername = dto.Username.Trim();
+
+        var emailExists = await _context.Users.AnyAsync(u => u.Email.ToLower() == trimmedEmail.ToLower());
         if (emailExists)
         {
             return BadRequest("Email is already registered.");
         }
 
-        var usernameExists = await _context.Users.AnyAsync(u => u.Username == dto.Username);
+        var usernameExists = await _context.Users.AnyAsync(u => u.Username.ToLower() == trimmedUsername.ToLower());
         if (usernameExists)
         {
             return BadRequest("Username is already taken.");
@@ -92,8 +118,8 @@ public class UsersController : ControllerBase
 
         var user = new User
         {
-            Username = dto.Username,
-            Email = dto.Email,
+            Username = trimmedUsername,
+            Email = trimmedEmail,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -114,12 +140,22 @@ public class UsersController : ControllerBase
             CreatedAt = user.CreatedAt
         };
 
-        return CreatedAtAction(nameof(GetUser), new { id = user.Id }, result);
+        var token = _tokenService.CreateToken(user);
+        return CreatedAtAction(nameof(GetUser), new { id = user.Id }, new AuthResponseDto
+        {
+            Token = token,
+            User = result
+        });
     }
 
     [HttpPut("{id}")]
     public async Task<ActionResult<UserDto>> UpdateUser(int id, [FromBody] UpdateUserDto dto)
     {
+        if (!CanAccessUser(id))
+        {
+            return Forbid();
+        }
+
         var user = await _context.Users.FindAsync(id);
         if (user == null)
         {
@@ -171,6 +207,11 @@ public class UsersController : ControllerBase
     [HttpPost("{id}/avatar")]
     public async Task<ActionResult<UserDto>> UploadAvatar(int id, IFormFile file)
     {
+        if (!CanAccessUser(id))
+        {
+            return Forbid();
+        }
+
         if (file == null || file.Length == 0)
         {
             return BadRequest("No file was uploaded.");
@@ -209,6 +250,11 @@ public class UsersController : ControllerBase
     [HttpPost("{id}/banner")]
     public async Task<ActionResult<UserDto>> UploadBanner(int id, IFormFile file)
     {
+        if (!CanAccessUser(id))
+        {
+            return Forbid();
+        }
+
         if (file == null || file.Length == 0)
         {
             return BadRequest("No file was uploaded.");
