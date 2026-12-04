@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;                                                                                                
-using backend.Data; 
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using backend.Data;
 using backend.Config;
 using backend.Services;
 
@@ -8,8 +9,21 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-builder.Services.AddDbContext<AppDbContext>(options => 
-    options.UseSqlite("Data source=movies.db"));
+var rawConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+
+var sqliteConnectionBuilder = new SqliteConnectionStringBuilder(rawConnectionString);
+if (!string.IsNullOrWhiteSpace(sqliteConnectionBuilder.DataSource)
+    && sqliteConnectionBuilder.DataSource != ":memory:"
+    && !Path.IsPathRooted(sqliteConnectionBuilder.DataSource))
+{
+    sqliteConnectionBuilder.DataSource = Path.Combine(
+        builder.Environment.ContentRootPath,
+        sqliteConnectionBuilder.DataSource);
+}
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(sqliteConnectionBuilder.ToString()));
 builder.Services.Configure<TmdbConfig>(builder.Configuration.GetSection("Tmdb"));
 builder.Services.AddHttpClient<TmdbService>();
 
