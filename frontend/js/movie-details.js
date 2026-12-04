@@ -251,11 +251,10 @@ function initAddToRanking() {
         const yearVal = releaseDate ? parseInt(releaseDate.split('-')[0], 10) : null;
 
         try {
-            const res = await fetch(RANKING_API_URL, {
+            const res = await authFetch(RANKING_API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    userId: currentUser.id,
                     title: currentMovie.title,
                     poster: currentPosterSrc,
                     year: yearVal,

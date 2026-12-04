@@ -78,7 +78,7 @@ async function refreshUserData(user) {
     const current = typeof getCurrentUser === 'function' ? getCurrentUser() : user;
     if (!current || !current.id) return;
     try {
-        const response = await fetch(`${USERS_API_URL}/${current.id}`);
+        const response = await authFetch(`${USERS_API_URL}/${current.id}`);
         if (response.ok) {
             const latest = await response.json();
             if (typeof setCurrentUser === 'function') {
@@ -132,7 +132,7 @@ function initPhotoUploads(initialUser) {
             formData.append('file', selectedAvatarFile);
 
             try {
-                const response = await fetch(`${USERS_API_URL}/${currentUser.id}/avatar`, {
+                const response = await authFetch(`${USERS_API_URL}/${currentUser.id}/avatar`, {
                     method: 'POST',
                     body: formData
                 });
@@ -208,7 +208,7 @@ function initPhotoUploads(initialUser) {
             formData.append('file', selectedBannerFile);
 
             try {
-                const response = await fetch(`${USERS_API_URL}/${currentUser.id}/banner`, {
+                const response = await authFetch(`${USERS_API_URL}/${currentUser.id}/banner`, {
                     method: 'POST',
                     body: formData
                 });
@@ -279,7 +279,7 @@ function initUserSettings(user) {
             }
 
             try {
-                const response = await fetch(`${USERS_API_URL}/${current.id}`, {
+                const response = await authFetch(`${USERS_API_URL}/${current.id}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

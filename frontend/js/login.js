@@ -1,4 +1,5 @@
 const USERS_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.users) || 'http://localhost:5131/api/users';
+const LOGIN_API_URL = `${(typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.auth) || 'http://localhost:5131/api/auth'}/login`;
 
 function showMessage(text, isError) {
     const box = document.getElementById('authMessage');
@@ -119,9 +120,9 @@ function initAuthForms() {
                     return;
                 }
 
-                const createdUser = await response.json();
-                if (typeof setCurrentUser === 'function') {
-                    setCurrentUser(createdUser);
+                const authData = await response.json();
+                if (typeof setAuthSession === 'function') {
+                    setAuthSession(authData.token, authData.user);
                 }
                 showMessage('Account created successfully! Redirecting...', false);
                 setTimeout(() => {
@@ -141,29 +142,42 @@ function initAuthForms() {
             const emailInput = document.getElementById('loginEmail');
             const passwordInput = document.getElementById('loginPassword');
 
-            const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+            const email = emailInput ? emailInput.value.trim() : '';
             const password = passwordInput ? passwordInput.value : '';
 
+            if (!email || !password) {
+                showMessage('Email and password are required.', true);
+                return;
+            }
+
             try {
-                const response = await fetch(USERS_API_URL);
+                const response = await fetch(LOGIN_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
                 if (!response.ok) {
-                    throw new Error('Could not fetch users');
-                }
-
-                const users = await response.json();
-                const matchedUser = users.find((u) => u.email && u.email.toLowerCase() === email);
-
-                if (matchedUser) {
-                    if (typeof setCurrentUser === 'function') {
-                        setCurrentUser(matchedUser);
+                    let errText = await response.text();
+                    try {
+                        const parsed = JSON.parse(errText);
+                        if (parsed.title) {
+                            errText = parsed.title;
+                        }
+                    } catch {
                     }
-                    showMessage('Logged in successfully! Redirecting...', false);
-                    setTimeout(() => {
-                        window.location.href = 'user.html';
-                    }, 800);
-                } else {
-                    showMessage('No user found with this email address.', true);
+                    showMessage(errText || 'Invalid email or password.', true);
+                    return;
                 }
+
+                const authData = await response.json();
+                if (typeof setAuthSession === 'function') {
+                    setAuthSession(authData.token, authData.user);
+                }
+                showMessage('Logged in successfully! Redirecting...', false);
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 800);
             } catch {
                 showMessage('Could not connect to backend server on http://localhost:5131.', true);
             }

@@ -209,7 +209,7 @@ async function loadUserRanking() {
     showGridMessage(grid, 'Loading ranking from database...');
 
     try {
-        const response = await fetch(`${RANKING_API_URL}?userId=${currentUser.id}`);
+        const response = await authFetch(RANKING_API_URL);
         if (!response.ok) {
             throw new Error('Failed to load ranking');
         }
@@ -317,7 +317,7 @@ async function saveModalChanges() {
 
     if (rankingId) {
         try {
-            await fetch(`${RANKING_API_URL}/${rankingId}`, {
+            await authFetch(`${RANKING_API_URL}/${rankingId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -373,7 +373,7 @@ async function deleteModalItem() {
     }
 
     try {
-        await fetch(`${RANKING_API_URL}/${rankingId}`, {
+        await authFetch(`${RANKING_API_URL}/${rankingId}`, {
             method: 'DELETE'
         });
     } catch {
