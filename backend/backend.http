@@ -1,6 +1,37 @@
 @backend_HostAddress = http://localhost:5131
 
-GET {{backend_HostAddress}}/weatherforecast/
+### Movies - list
+GET {{backend_HostAddress}}/api/movies?page=1&sortBy=popularity.desc
 Accept: application/json
 
-###
+### Movies - genres
+GET {{backend_HostAddress}}/api/movies/genres
+Accept: application/json
+
+### Movies - details (Fight Club)
+GET {{backend_HostAddress}}/api/movies/550
+Accept: application/json
+
+### Series - list
+GET {{backend_HostAddress}}/api/series?page=1&sortBy=popularity.desc
+Accept: application/json
+
+### Series - genres
+GET {{backend_HostAddress}}/api/series/genres
+Accept: application/json
+
+### Series - details (Breaking Bad)
+GET {{backend_HostAddress}}/api/series/1396
+Accept: application/json
+
+### Series - season details
+GET {{backend_HostAddress}}/api/series/1396/season/1
+Accept: application/json
+
+### Ranking - get user ranking
+GET {{backend_HostAddress}}/api/ranking?userId=1
+Accept: application/json
+
+### Users - list
+GET {{backend_HostAddress}}/api/users
+Accept: application/json
