@@ -260,7 +260,8 @@ function initAddToRanking() {
                     poster: currentPosterSrc,
                     year: yearVal,
                     watchStatus: selectedStatus,
-                    rating: parsedRating
+                    rating: parsedRating,
+                    mediaType: 'Movie'
                 })
             });
 

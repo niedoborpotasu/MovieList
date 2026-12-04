@@ -42,6 +42,19 @@ public class RankingController : ControllerBase
         };
     }
 
+    private static MediaType ParseMediaType(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type)) return MediaType.Movie;
+        return type.Trim().ToLower() switch
+        {
+            "series" or "tv" => MediaType.Series,
+            "animation" => MediaType.Animation,
+            "anime" => MediaType.Anime,
+            "documentary" => MediaType.Documentary,
+            _ => MediaType.Movie
+        };
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RankingItemDto>>> GetRanking([FromQuery] int? userId)
     {
@@ -62,7 +75,8 @@ public class RankingController : ControllerBase
                 Year = u.MediaItem != null ? u.MediaItem.Year : null,
                 WatchStatus = FormatWatchStatus(u.WatchStatus),
                 Rating = u.Rating,
-                Review = u.Review
+                Review = u.Review,
+                MediaType = u.MediaItem != null ? u.MediaItem.MediaType.ToString() : "Movie"
             })
             .ToListAsync();
 
@@ -78,7 +92,8 @@ public class RankingController : ControllerBase
             return BadRequest("User not found.");
         }
 
-        var media = await _context.MediaItems.FirstOrDefaultAsync(m => m.Title == dto.Title);
+        var parsedMediaType = ParseMediaType(dto.MediaType);
+        var media = await _context.MediaItems.FirstOrDefaultAsync(m => m.Title == dto.Title && m.MediaType == parsedMediaType);
         if (media == null)
         {
             media = new MediaItem
@@ -86,7 +101,7 @@ public class RankingController : ControllerBase
                 Title = dto.Title,
                 Poster = dto.Poster,
                 Year = dto.Year,
-                MediaType = MediaType.Movie
+                MediaType = parsedMediaType
             };
             _context.MediaItems.Add(media);
             await _context.SaveChangesAsync();
@@ -105,6 +120,7 @@ public class RankingController : ControllerBase
                 MediaItemId = media.Id,
                 WatchStatus = parsedStatus,
                 Rating = dto.Rating,
+                Review = dto.Review,
                 WatchedAt = DateTime.UtcNow
             };
             _context.UserMediaItems.Add(userMedia);
@@ -115,6 +131,10 @@ public class RankingController : ControllerBase
             if (dto.Rating.HasValue)
             {
                 userMedia.Rating = dto.Rating;
+            }
+            if (dto.Review != null)
+            {
+                userMedia.Review = dto.Review;
             }
         }
 
@@ -129,7 +149,8 @@ public class RankingController : ControllerBase
             Year = media.Year,
             WatchStatus = FormatWatchStatus(userMedia.WatchStatus),
             Rating = userMedia.Rating,
-            Review = userMedia.Review
+            Review = userMedia.Review,
+            MediaType = media.MediaType.ToString()
         };
 
         return Ok(result);
@@ -152,6 +173,7 @@ public class RankingController : ControllerBase
         {
             userMedia.Rating = dto.Rating.Value;
         }
+        userMedia.Review = dto.Review;
 
         await _context.SaveChangesAsync();
 
@@ -164,7 +186,8 @@ public class RankingController : ControllerBase
             Year = userMedia.MediaItem != null ? userMedia.MediaItem.Year : null,
             WatchStatus = FormatWatchStatus(userMedia.WatchStatus),
             Rating = userMedia.Rating,
-            Review = userMedia.Review
+            Review = userMedia.Review,
+            MediaType = userMedia.MediaItem != null ? userMedia.MediaItem.MediaType.ToString() : "Movie"
         };
 
         return Ok(result);

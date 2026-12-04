@@ -32,7 +32,7 @@
             <section id="tab-ranking" class="profile-tab-pane active">
                 <div class="ranking-filter-panel">
                     <div class="ranking-search-box">
-                        <input type="text" id="rankingSearch" placeholder="Search movies in ranking...">
+                        <input type="text" id="rankingSearch" placeholder="Search titles in ranking...">
                     </div>
 
                     <div class="ranking-filter-row">
@@ -56,6 +56,12 @@
                         </div>
 
                         <div class="ranking-dropdowns">
+                            <select id="rankingTypeFilter" class="filter-select">
+                                <option value="">All types</option>
+                                <option value="Movie">Movies</option>
+                                <option value="Series">Series</option>
+                            </select>
+
                             <select id="rankingRatingFilter" class="filter-select">
                                 <option value="">All ratings</option>
                                 <option value="10">10/10 only</option>
@@ -81,23 +87,28 @@
 
                 <div class="movie-modal-backdrop">
                     <div class="movie-modal">
-                        <h3>Edit movie</h3>
+                        <h3>Edit ranking item</h3>
                         <div class="modal-field">
                             <label>Status:</label>
-                            <select class="filter-select">
-                                <option>Watching</option>
-                                <option selected>Completed</option>
-                                <option>To Watch</option>
-                                <option>Dropped</option>
+                            <select class="filter-select" id="modalStatusSelect">
+                                <option value="Watching">Watching</option>
+                                <option value="Completed" selected>Completed</option>
+                                <option value="To Watch">To Watch</option>
+                                <option value="Dropped">Dropped</option>
                             </select>
                         </div>
                         <div class="modal-field">
                             <label>Your rating (1-10):</label>
-                            <input type="number" step="0.1" min="1" max="10" value="9" class="modal-input-text">
+                            <input type="number" step="0.1" min="1" max="10" value="9" class="modal-input-text" id="modalRatingInput">
+                        </div>
+                        <div class="modal-field">
+                            <label>Your review / notes:</label>
+                            <textarea id="modalReviewInput" class="modal-input-text modal-textarea" rows="3" placeholder="Write your review or notes here..."></textarea>
                         </div>
                         <div class="modal-actions">
-                            <button class="modal-save-btn">Save</button>
-                            <button class="modal-close-btn">Close</button>
+                            <button type="button" class="modal-delete-btn" id="modalDeleteBtn">Delete</button>
+                            <button type="button" class="modal-save-btn" id="modalSaveBtn">Save</button>
+                            <button type="button" class="modal-close-btn" id="modalCloseBtn">Close</button>
                         </div>
                     </div>
                 </div>
@@ -229,15 +240,19 @@
     </main>
 
     <template id="userMovieCardTemplate">
-        <div class="user-movie-card" data-ranking-id="" data-media-id="">
+        <div class="user-movie-card" data-ranking-id="" data-media-id="" data-media-type="">
             <div class="user-movie-poster">
                 <img src="" alt="" class="user-movie-poster-img">
                 <span class="user-movie-poster-placeholder is-hidden">Poster</span>
             </div>
             <div class="user-movie-info">
                 <h3></h3>
-                <p class="movie-status-tag"></p>
+                <div class="movie-meta-tags">
+                    <span class="movie-type-badge"></span>
+                    <span class="movie-status-tag"></span>
+                </div>
                 <div class="movie-rating-badge">Rating: <strong></strong></div>
+                <p class="movie-user-review is-hidden"></p>
             </div>
             <button type="button" class="edit-movie-btn">Edit</button>
         </div>

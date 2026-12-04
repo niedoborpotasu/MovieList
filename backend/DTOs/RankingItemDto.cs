@@ -10,4 +10,5 @@ public class RankingItemDto
     public string WatchStatus { get; set; } = string.Empty;
     public double? Rating { get; set; }
     public string? Review { get; set; }
+    public string MediaType { get; set; } = "Movie";
 }
