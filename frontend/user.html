@@ -103,7 +103,8 @@
                         </div>
                         <div class="modal-field">
                             <label>Your review / notes:</label>
-                            <textarea id="modalReviewInput" class="modal-input-text modal-textarea" rows="3" placeholder="Write your review or notes here..."></textarea>
+                            <textarea id="modalReviewInput" class="modal-input-text modal-textarea" rows="3" maxlength="200" placeholder="Write your review or notes here (max 200 chars)..."></textarea>
+                            <span id="modalReviewCounter" class="modal-char-counter">0 / 200</span>
                         </div>
                         <div class="modal-actions">
                             <button type="button" class="modal-delete-btn" id="modalDeleteBtn">Delete</button>

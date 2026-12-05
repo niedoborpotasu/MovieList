@@ -73,6 +73,8 @@ public class RankingController : ControllerBase
         };
     }
 
+    private const int MaxReviewLength = 200;
+
     private static string? ValidateRating(double? rating)
     {
         if (!rating.HasValue)
@@ -83,6 +85,16 @@ public class RankingController : ControllerBase
         if (double.IsNaN(rating.Value) || double.IsInfinity(rating.Value) || rating.Value < 1 || rating.Value > 10)
         {
             return "Rating must be between 1 and 10.";
+        }
+
+        return null;
+    }
+
+    private static string? ValidateReview(string? review)
+    {
+        if (!string.IsNullOrEmpty(review) && review.Trim().Length > MaxReviewLength)
+        {
+            return $"Review cannot exceed {MaxReviewLength} characters.";
         }
 
         return null;
@@ -151,6 +163,12 @@ public class RankingController : ControllerBase
         if (ratingError != null)
         {
             return BadRequest(ratingError);
+        }
+
+        var reviewError = ValidateReview(dto.Review);
+        if (reviewError != null)
+        {
+            return BadRequest(reviewError);
         }
 
         var userExists = await _context.Users.AnyAsync(u => u.Id == currentUserId);
@@ -247,6 +265,12 @@ public class RankingController : ControllerBase
         if (ratingError != null)
         {
             return BadRequest(ratingError);
+        }
+
+        var reviewError = ValidateReview(dto.Review);
+        if (reviewError != null)
+        {
+            return BadRequest(reviewError);
         }
 
         var userMedia = await _context.UserMediaItems

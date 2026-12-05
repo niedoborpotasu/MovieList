@@ -1,5 +1,13 @@
 const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
+const MAX_REVIEW_LENGTH = 200;
 let currentEditingCard = null;
+
+function updateReviewCounter() {
+    const input = document.getElementById('modalReviewInput');
+    const counter = document.getElementById('modalReviewCounter');
+    if (!input || !counter) return;
+    counter.textContent = `${input.value.length} / ${MAX_REVIEW_LENGTH}`;
+}
 
 function showGridMessage(grid, text) {
     grid.replaceChildren();
@@ -270,7 +278,8 @@ function openEditModal(card) {
         modalRatingInput.value = numericRating === 'N/A' ? '' : numericRating;
     }
     if (modalReviewInput) {
-        modalReviewInput.value = currentReview;
+        modalReviewInput.value = currentReview.slice(0, MAX_REVIEW_LENGTH);
+        updateReviewCounter();
     }
 
     if (modalStatusSelect) {
@@ -316,7 +325,7 @@ async function saveModalChanges() {
         if (newRating > 10) newRating = 10;
         newRating = Math.round(newRating * 10) / 10;
     }
-    const newReview = modalReviewInput ? modalReviewInput.value.trim() : '';
+    const newReview = modalReviewInput ? modalReviewInput.value.trim().slice(0, MAX_REVIEW_LENGTH) : '';
 
     if (rankingId) {
         try {
@@ -434,6 +443,11 @@ function initRankingPage() {
         const modalCloseBtn = modalBackdrop.querySelector('#modalCloseBtn, .modal-close-btn');
         if (modalCloseBtn) {
             modalCloseBtn.addEventListener('click', closeModal);
+        }
+
+        const modalReviewInput = modalBackdrop.querySelector('#modalReviewInput');
+        if (modalReviewInput) {
+            modalReviewInput.addEventListener('input', updateReviewCounter);
         }
 
         modalBackdrop.addEventListener('click', (e) => {
