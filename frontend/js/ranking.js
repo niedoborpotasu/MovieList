@@ -267,7 +267,7 @@ function openEditModal(card) {
         modalRatingInput.step = '0.1';
         modalRatingInput.min = '1';
         modalRatingInput.max = '10';
-        modalRatingInput.value = numericRating === 'N/A' ? '10' : numericRating;
+        modalRatingInput.value = numericRating === 'N/A' ? '' : numericRating;
     }
     if (modalReviewInput) {
         modalReviewInput.value = currentReview;
@@ -308,12 +308,15 @@ async function saveModalChanges() {
     const modalReviewInput = modal ? modal.querySelector('#modalReviewInput') : null;
 
     const newStatus = modalStatusSelect ? modalStatusSelect.value : 'Watching';
-    let newRating = modalRatingInput ? parseFloat(modalRatingInput.value) : 10;
+    const rawRating = modalRatingInput ? modalRatingInput.value.trim() : '';
+    let newRating = null;
+    if (rawRating !== '') {
+        newRating = parseFloat(rawRating);
+        if (isNaN(newRating) || newRating < 1) newRating = 1;
+        if (newRating > 10) newRating = 10;
+        newRating = Math.round(newRating * 10) / 10;
+    }
     const newReview = modalReviewInput ? modalReviewInput.value.trim() : '';
-
-    if (isNaN(newRating) || newRating < 1) newRating = 1;
-    if (newRating > 10) newRating = 10;
-    newRating = Math.round(newRating * 10) / 10;
 
     if (rankingId) {
         try {
@@ -339,7 +342,7 @@ async function saveModalChanges() {
 
     const ratingBadge = currentEditingCard.querySelector('.movie-rating-badge strong');
     if (ratingBadge) {
-        ratingBadge.textContent = `${newRating}/10`;
+        ratingBadge.textContent = newRating !== null ? `${newRating}/10` : 'N/A/10';
     }
 
     const reviewEl = currentEditingCard.querySelector('.movie-user-review');

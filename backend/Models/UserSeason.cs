@@ -4,9 +4,9 @@ public class UserSeason
 {
     public int Id {get; set;}
     public int UserId {get; set;}
-    public User User {get; set;}
-    public int SeasonId {get; set;}
-    public Season Season {get; set;}
+    public User User { get; set; } = null!;
+    public int SeasonId { get; set; }
+    public Season Season { get; set; } = null!;
     public double? Rating {get; set;}
     public string? Review {get; set;}
     public DateTime? WatchedAt {get; set;}

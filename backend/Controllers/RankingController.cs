@@ -26,17 +26,38 @@ public class RankingController : ControllerBase
         return int.TryParse(userIdClaim, out userId);
     }
 
-    private static WatchStatus ParseWatchStatus(string status)
+    private static bool TryParseWatchStatus(string? status, out WatchStatus result)
     {
-        var normalized = status.Trim().ToLower().Replace(" ", "").Replace("-", "");
-        return normalized switch
+        if (string.IsNullOrWhiteSpace(status))
         {
-            "watching" => WatchStatus.Watching,
-            "completed" => WatchStatus.Completed,
-            "plantowatch" or "towatch" => WatchStatus.Planning,
-            "dropped" => WatchStatus.Dropped,
-            _ => WatchStatus.Planning
-        };
+            result = default;
+            return false;
+        }
+
+        var normalized = status.Trim().ToLower().Replace(" ", "").Replace("-", "").Replace("_", "");
+        switch (normalized)
+        {
+            case "watching":
+                result = WatchStatus.Watching;
+                return true;
+            case "completed":
+                result = WatchStatus.Completed;
+                return true;
+            case "planning":
+            case "plantowatch":
+            case "towatch":
+                result = WatchStatus.Planning;
+                return true;
+            case "dropped":
+                result = WatchStatus.Dropped;
+                return true;
+            case "onhold":
+                result = WatchStatus.OnHold;
+                return true;
+            default:
+                result = default;
+                return false;
+        }
     }
 
     private static string FormatWatchStatus(WatchStatus? status)
@@ -47,8 +68,24 @@ public class RankingController : ControllerBase
             WatchStatus.Completed => "Completed",
             WatchStatus.Planning => "To Watch",
             WatchStatus.Dropped => "Dropped",
+            WatchStatus.OnHold => "On Hold",
             _ => "To Watch"
         };
+    }
+
+    private static string? ValidateRating(double? rating)
+    {
+        if (!rating.HasValue)
+        {
+            return null;
+        }
+
+        if (double.IsNaN(rating.Value) || double.IsInfinity(rating.Value) || rating.Value < 1 || rating.Value > 10)
+        {
+            return "Rating must be between 1 and 10.";
+        }
+
+        return null;
     }
 
     private static MediaType ParseMediaType(string? type)
@@ -100,19 +137,36 @@ public class RankingController : ControllerBase
             return Unauthorized();
         }
 
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return BadRequest("Title is required.");
+        }
+
+        if (!TryParseWatchStatus(dto.WatchStatus, out var parsedStatus))
+        {
+            return BadRequest("Invalid watch status. Allowed values: Watching, Completed, To Watch, Dropped, On Hold.");
+        }
+
+        var ratingError = ValidateRating(dto.Rating);
+        if (ratingError != null)
+        {
+            return BadRequest(ratingError);
+        }
+
         var userExists = await _context.Users.AnyAsync(u => u.Id == currentUserId);
         if (!userExists)
         {
             return Unauthorized("User not found.");
         }
 
+        var trimmedTitle = dto.Title.Trim();
         var parsedMediaType = ParseMediaType(dto.MediaType);
-        var media = await _context.MediaItems.FirstOrDefaultAsync(m => m.Title == dto.Title && m.MediaType == parsedMediaType);
+        var media = await _context.MediaItems.FirstOrDefaultAsync(m => m.Title == trimmedTitle && m.MediaType == parsedMediaType);
         if (media == null)
         {
             media = new MediaItem
             {
-                Title = dto.Title,
+                Title = trimmedTitle,
                 Poster = dto.Poster,
                 Year = dto.Year,
                 MediaType = parsedMediaType
@@ -124,7 +178,8 @@ public class RankingController : ControllerBase
         var userMedia = await _context.UserMediaItems
             .FirstOrDefaultAsync(u => u.UserId == currentUserId && u.MediaItemId == media.Id);
 
-        var parsedStatus = ParseWatchStatus(dto.WatchStatus);
+        var normalizedRating = dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : (double?)null;
+        var shouldSetWatchedAt = parsedStatus is WatchStatus.Watching or WatchStatus.Completed;
 
         if (userMedia == null)
         {
@@ -133,22 +188,27 @@ public class RankingController : ControllerBase
                 UserId = currentUserId,
                 MediaItemId = media.Id,
                 WatchStatus = parsedStatus,
-                Rating = dto.Rating,
-                Review = dto.Review,
-                WatchedAt = DateTime.UtcNow
+                Rating = normalizedRating,
+                Review = string.IsNullOrWhiteSpace(dto.Review) ? null : dto.Review.Trim(),
+                WatchedAt = shouldSetWatchedAt ? DateTime.UtcNow : null
             };
             _context.UserMediaItems.Add(userMedia);
         }
         else
         {
             userMedia.WatchStatus = parsedStatus;
-            if (dto.Rating.HasValue)
-            {
-                userMedia.Rating = dto.Rating;
-            }
+            userMedia.Rating = normalizedRating;
             if (dto.Review != null)
             {
-                userMedia.Review = dto.Review;
+                userMedia.Review = string.IsNullOrWhiteSpace(dto.Review) ? null : dto.Review.Trim();
+            }
+            if (shouldSetWatchedAt && userMedia.WatchedAt == null)
+            {
+                userMedia.WatchedAt = DateTime.UtcNow;
+            }
+            else if (parsedStatus == WatchStatus.Planning)
+            {
+                userMedia.WatchedAt = null;
             }
         }
 
@@ -178,6 +238,17 @@ public class RankingController : ControllerBase
             return Unauthorized();
         }
 
+        if (!TryParseWatchStatus(dto.WatchStatus, out var parsedStatus))
+        {
+            return BadRequest("Invalid watch status. Allowed values: Watching, Completed, To Watch, Dropped, On Hold.");
+        }
+
+        var ratingError = ValidateRating(dto.Rating);
+        if (ratingError != null)
+        {
+            return BadRequest(ratingError);
+        }
+
         var userMedia = await _context.UserMediaItems
             .Include(u => u.MediaItem)
             .FirstOrDefaultAsync(u => u.Id == id);
@@ -192,12 +263,18 @@ public class RankingController : ControllerBase
             return Forbid();
         }
 
-        userMedia.WatchStatus = ParseWatchStatus(dto.WatchStatus);
-        if (dto.Rating.HasValue)
+        userMedia.WatchStatus = parsedStatus;
+        userMedia.Rating = dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : null;
+        userMedia.Review = string.IsNullOrWhiteSpace(dto.Review) ? null : dto.Review.Trim();
+
+        if (parsedStatus is WatchStatus.Watching or WatchStatus.Completed && userMedia.WatchedAt == null)
         {
-            userMedia.Rating = dto.Rating.Value;
+            userMedia.WatchedAt = DateTime.UtcNow;
         }
-        userMedia.Review = dto.Review;
+        else if (parsedStatus == WatchStatus.Planning)
+        {
+            userMedia.WatchedAt = null;
+        }
 
         await _context.SaveChangesAsync();
 

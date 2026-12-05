@@ -1,5 +1,6 @@
 namespace backend.Controllers;
 
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -148,6 +149,42 @@ public class UsersController : ControllerBase
         });
     }
 
+    private const long MaxImageSizeBytes = 5 * 1024 * 1024;
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif"
+    };
+    private static readonly HashSet<string> AllowedImageContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/webp", "image/gif"
+    };
+
+    private static string? ValidateImageFile(IFormFile? file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return "No file was uploaded.";
+        }
+
+        if (file.Length > MaxImageSizeBytes)
+        {
+            return "Image size cannot exceed 5 MB.";
+        }
+
+        var extension = Path.GetExtension(file.FileName);
+        if (string.IsNullOrWhiteSpace(extension) || !AllowedImageExtensions.Contains(extension))
+        {
+            return "Unsupported image format. Allowed formats: JPG, PNG, WEBP, GIF.";
+        }
+
+        if (string.IsNullOrWhiteSpace(file.ContentType) || !AllowedImageContentTypes.Contains(file.ContentType))
+        {
+            return "Invalid file content type. Only image files are allowed.";
+        }
+
+        return null;
+    }
+
     [HttpPut("{id}")]
     public async Task<ActionResult<UserDto>> UpdateUser(int id, [FromBody] UpdateUserDto dto)
     {
@@ -162,24 +199,39 @@ public class UsersController : ControllerBase
             return NotFound("User not found.");
         }
 
-        if (!string.IsNullOrWhiteSpace(dto.Username) && dto.Username != user.Username)
+        if (!string.IsNullOrWhiteSpace(dto.Username))
         {
-            var usernameExists = await _context.Users.AnyAsync(u => u.Id != id && u.Username == dto.Username);
-            if (usernameExists)
+            var trimmedUsername = dto.Username.Trim();
+            if (!trimmedUsername.Equals(user.Username, StringComparison.Ordinal))
             {
-                return BadRequest("Username is already taken.");
+                var usernameExists = await _context.Users
+                    .AnyAsync(u => u.Id != id && u.Username.ToLower() == trimmedUsername.ToLower());
+                if (usernameExists)
+                {
+                    return BadRequest("Username is already taken.");
+                }
+                user.Username = trimmedUsername;
             }
-            user.Username = dto.Username.Trim();
         }
 
-        if (!string.IsNullOrWhiteSpace(dto.Email) && dto.Email != user.Email)
+        if (!string.IsNullOrWhiteSpace(dto.Email))
         {
-            var emailExists = await _context.Users.AnyAsync(u => u.Id != id && u.Email == dto.Email);
-            if (emailExists)
+            var trimmedEmail = dto.Email.Trim();
+            if (!new EmailAddressAttribute().IsValid(trimmedEmail))
             {
-                return BadRequest("Email is already registered.");
+                return BadRequest("Invalid email address.");
             }
-            user.Email = dto.Email.Trim();
+
+            if (!trimmedEmail.Equals(user.Email, StringComparison.Ordinal))
+            {
+                var emailExists = await _context.Users
+                    .AnyAsync(u => u.Id != id && u.Email.ToLower() == trimmedEmail.ToLower());
+                if (emailExists)
+                {
+                    return BadRequest("Email is already registered.");
+                }
+                user.Email = trimmedEmail;
+            }
         }
 
         if (dto.Bio != null)
@@ -212,9 +264,10 @@ public class UsersController : ControllerBase
             return Forbid();
         }
 
-        if (file == null || file.Length == 0)
+        var fileError = ValidateImageFile(file);
+        if (fileError != null)
         {
-            return BadRequest("No file was uploaded.");
+            return BadRequest(fileError);
         }
 
         var user = await _context.Users.FindAsync(id);
@@ -255,9 +308,10 @@ public class UsersController : ControllerBase
             return Forbid();
         }
 
-        if (file == null || file.Length == 0)
+        var fileError = ValidateImageFile(file);
+        if (fileError != null)
         {
-            return BadRequest("No file was uploaded.");
+            return BadRequest(fileError);
         }
 
         var user = await _context.Users.FindAsync(id);
