@@ -1,17 +1,14 @@
-const MOVIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.movies) || 'http://localhost:5131/api/movies';
-const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
+import { API_ENDPOINTS } from './config.js';
+import { getCurrentUser, authFetch } from './auth.js';
+import './header.js';
+import { createCastCard, formatRuntime } from './cards.js';
+
+const MOVIES_API_URL = API_ENDPOINTS.movies;
+const RANKING_API_URL = API_ENDPOINTS.ranking;
 
 let currentMovie = null;
 let currentPosterSrc = '';
 let statusMsgTimeout = null;
-
-function formatRuntime(minutes) {
-    if (!minutes) return 'N/A';
-    const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    if (hrs === 0) return `${mins}m`;
-    return `${hrs}h ${mins}m`;
-}
 
 function showRankingStatus(text, isError) {
     const msg = document.getElementById('rankingStatusMsg');
@@ -24,62 +21,6 @@ function showRankingStatus(text, isError) {
     statusMsgTimeout = setTimeout(() => {
         msg.classList.remove('is-visible');
     }, 2500);
-}
-
-function createCastCard(actor) {
-    const template = document.getElementById('castCardTemplate');
-    const photoPath = actor.profile_path || actor.profilePath;
-    const actorName = actor.name || 'Unknown';
-    const characterName = actor.character || 'Actor';
-
-    if (template) {
-        const card = template.content.firstElementChild.cloneNode(true);
-        const img = card.querySelector('.cast-avatar');
-        const placeholder = card.querySelector('.cast-avatar-placeholder');
-        const nameEl = card.querySelector('.cast-name');
-        const charEl = card.querySelector('.cast-character');
-
-        if (photoPath && img) {
-            img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
-            img.alt = actorName;
-        } else if (img && placeholder) {
-            img.classList.add('is-hidden');
-            placeholder.textContent = actorName.charAt(0);
-            placeholder.classList.remove('is-hidden');
-        }
-
-        if (nameEl) nameEl.textContent = actorName;
-        if (charEl) charEl.textContent = characterName;
-
-        return card;
-    }
-
-    const card = document.createElement('div');
-    card.className = 'cast-card';
-
-    if (photoPath) {
-        const img = document.createElement('img');
-        img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
-        img.alt = actorName;
-        img.className = 'cast-avatar';
-        card.appendChild(img);
-    } else {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'cast-avatar-placeholder';
-        placeholder.textContent = actorName.charAt(0);
-        card.appendChild(placeholder);
-    }
-
-    const nameDiv = document.createElement('div');
-    nameDiv.className = 'cast-name';
-    nameDiv.textContent = actorName;
-
-    const charDiv = document.createElement('div');
-    charDiv.className = 'cast-character';
-    charDiv.textContent = characterName;
-
-    card.append(nameDiv, charDiv);
-    return card;
 }
 
 function renderMovieDetails(movie) {
@@ -107,9 +48,9 @@ function renderMovieDetails(movie) {
     const votes = voteCnt !== undefined && voteCnt !== null ? Number(voteCnt).toLocaleString() : '0';
     const runtimeFormatted = formatRuntime(runtime);
 
-    currentPosterSrc = posterPath 
-        ? 'https://image.tmdb.org/t/p/w500' + posterPath 
-        : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(movie.title || 'Movie');
+    currentPosterSrc = posterPath
+        ? `https://image.tmdb.org/t/p/w500${posterPath}`
+        : `https://placehold.co/500x750/2D3354/D8E3ED?text=${encodeURIComponent(movie.title || 'Movie')}`;
 
     const posterImg = document.getElementById('moviePoster');
     if (posterImg) {
@@ -144,7 +85,7 @@ function renderMovieDetails(movie) {
 
     let directorName = 'Not specified';
     if (movie.credits && movie.credits.crew) {
-        const director = movie.credits.crew.find(c => c.job && c.job.toLowerCase() === 'director');
+        const director = movie.credits.crew.find((c) => c.job && c.job.toLowerCase() === 'director');
         if (director) {
             directorName = director.name;
         }
@@ -226,7 +167,7 @@ function initAddToRanking() {
     addBtn.addEventListener('click', async () => {
         if (!currentMovie) return;
 
-        const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+        const currentUser = getCurrentUser();
         if (!currentUser) {
             showRankingStatus('Please sign in to add to ranking.', true);
             setTimeout(() => {
@@ -277,7 +218,13 @@ function initAddToRanking() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function init() {
     initAddToRanking();
     fetchMovieDetails();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+    init();
+}

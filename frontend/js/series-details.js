@@ -1,5 +1,10 @@
-const SERIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.series) || 'http://localhost:5131/api/series';
-const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
+import { API_ENDPOINTS } from './config.js';
+import { getCurrentUser, authFetch } from './auth.js';
+import './header.js';
+import { createCastCard } from './cards.js';
+
+const SERIES_API_URL = API_ENDPOINTS.series;
+const RANKING_API_URL = API_ENDPOINTS.ranking;
 
 let currentSeries = null;
 let currentPosterSrc = '';
@@ -18,66 +23,8 @@ function showRankingStatus(text, isError) {
     }, 2500);
 }
 
-function createCastCard(actor) {
-    const template = document.getElementById('castCardTemplate');
-    const photoPath = actor.profile_path || actor.profilePath;
-    const actorName = actor.name || 'Unknown';
-    const characterName = actor.character || 'Actor';
-
-    if (template) {
-        const card = template.content.firstElementChild.cloneNode(true);
-        const img = card.querySelector('.cast-avatar');
-        const placeholder = card.querySelector('.cast-avatar-placeholder');
-        const nameEl = card.querySelector('.cast-name');
-        const charEl = card.querySelector('.cast-character');
-
-        if (photoPath && img) {
-            img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
-            img.alt = actorName;
-        } else if (img && placeholder) {
-            img.classList.add('is-hidden');
-            placeholder.textContent = actorName.charAt(0);
-            placeholder.classList.remove('is-hidden');
-        }
-
-        if (nameEl) nameEl.textContent = actorName;
-        if (charEl) charEl.textContent = characterName;
-
-        return card;
-    }
-
-    const card = document.createElement('div');
-    card.className = 'cast-card';
-
-    if (photoPath) {
-        const img = document.createElement('img');
-        img.src = `https://image.tmdb.org/t/p/w185${photoPath}`;
-        img.alt = actorName;
-        img.className = 'cast-avatar';
-        card.appendChild(img);
-    } else {
-        const placeholder = document.createElement('div');
-        placeholder.className = 'cast-avatar-placeholder';
-        placeholder.textContent = actorName.charAt(0);
-        card.appendChild(placeholder);
-    }
-
-    const nameDiv = document.createElement('div');
-    nameDiv.className = 'cast-name';
-    nameDiv.textContent = actorName;
-
-    const charDiv = document.createElement('div');
-    charDiv.className = 'cast-character';
-    charDiv.textContent = characterName;
-
-    card.append(nameDiv, charDiv);
-    return card;
-}
-
 function createEpisodeCard(ep) {
     const template = document.getElementById('episodeCardTemplate');
-    if (!template) return document.createElement('div');
-
     const card = template.content.firstElementChild.cloneNode(true);
     const stillImg = card.querySelector('.episode-still');
     const stillPlaceholder = card.querySelector('.episode-still-placeholder');
@@ -94,9 +41,7 @@ function createEpisodeCard(ep) {
     const airDate = ep.air_date || ep.airDate;
     const runtime = ep.runtime;
 
-    if (titleEl) {
-        titleEl.textContent = `${epNumber}. ${epName}`;
-    }
+    if (titleEl) titleEl.textContent = `${epNumber}. ${epName}`;
 
     if (stillPath && stillImg) {
         stillImg.src = `https://image.tmdb.org/t/p/w300${stillPath}`;
@@ -116,25 +61,15 @@ function createEpisodeCard(ep) {
         }
     }
 
-    if (airDateEl) {
-        airDateEl.textContent = airDate ? airDate : 'Air date: N/A';
-    }
-
-    if (runtimeEl) {
-        runtimeEl.textContent = runtime ? `${runtime} min` : '';
-    }
-
-    if (overviewEl) {
-        overviewEl.textContent = ep.overview || 'No overview available for this episode.';
-    }
+    if (airDateEl) airDateEl.textContent = airDate || 'Air date: N/A';
+    if (runtimeEl) runtimeEl.textContent = runtime ? `${runtime} min` : '';
+    if (overviewEl) overviewEl.textContent = ep.overview || 'No overview available for this episode.';
 
     return card;
 }
 
 function createSeasonItem(seriesId, season) {
     const template = document.getElementById('seasonItemTemplate');
-    if (!template) return document.createElement('div');
-
     const item = template.content.firstElementChild.cloneNode(true);
     const headerBtn = item.querySelector('.season-header');
     const nameEl = item.querySelector('.season-name');
@@ -150,9 +85,7 @@ function createSeasonItem(seriesId, season) {
     const airDate = season.air_date || season.airDate;
     const airYear = airDate ? airDate.split('-')[0] : '';
 
-    if (nameEl) {
-        nameEl.textContent = seasonName;
-    }
+    if (nameEl) nameEl.textContent = seasonName;
 
     if (metaEl) {
         const metaParts = [];
@@ -230,17 +163,17 @@ function renderSeriesDetails(series) {
 
     const seasonsCount = series.number_of_seasons !== undefined ? series.number_of_seasons : (series.numberOfSeasons || 0);
     const episodesCount = series.number_of_episodes !== undefined ? series.number_of_episodes : (series.numberOfEpisodes || 0);
-    const seasonsInfo = seasonsCount > 0 
-        ? `${seasonsCount} Season${seasonsCount > 1 ? 's' : ''} (${episodesCount} eps)` 
+    const seasonsInfo = seasonsCount > 0
+        ? `${seasonsCount} Season${seasonsCount > 1 ? 's' : ''} (${episodesCount} eps)`
         : (series.status || 'Series');
 
     const year = firstAirDate ? firstAirDate.split('-')[0] : 'N/A';
     const rating = voteAvg !== undefined && voteAvg !== null ? Number(voteAvg).toFixed(1) : 'N/A';
     const votes = voteCnt !== undefined && voteCnt !== null ? Number(voteCnt).toLocaleString() : '0';
 
-    currentPosterSrc = posterPath 
-        ? 'https://image.tmdb.org/t/p/w500' + posterPath 
-        : 'https://placehold.co/500x750/2D3354/D8E3ED?text=' + encodeURIComponent(title);
+    currentPosterSrc = posterPath
+        ? `https://image.tmdb.org/t/p/w500${posterPath}`
+        : `https://placehold.co/500x750/2D3354/D8E3ED?text=${encodeURIComponent(title)}`;
 
     const posterImg = document.getElementById('seriesPoster');
     if (posterImg) {
@@ -275,9 +208,9 @@ function renderSeriesDetails(series) {
 
     let creatorName = 'Not specified';
     if (series.created_by && series.created_by.length > 0) {
-        creatorName = series.created_by.map(c => c.name).join(', ');
+        creatorName = series.created_by.map((c) => c.name).join(', ');
     } else if (series.credits && series.credits.crew) {
-        const creator = series.credits.crew.find(c => c.job && (c.job.toLowerCase() === 'creator' || c.job.toLowerCase() === 'executive producer'));
+        const creator = series.credits.crew.find((c) => c.job && (c.job.toLowerCase() === 'creator' || c.job.toLowerCase() === 'executive producer'));
         if (creator) {
             creatorName = creator.name;
         }
@@ -378,7 +311,7 @@ function initAddToRanking() {
     addBtn.addEventListener('click', async () => {
         if (!currentSeries) return;
 
-        const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+        const currentUser = getCurrentUser();
         if (!currentUser) {
             showRankingStatus('Please sign in to add to ranking.', true);
             setTimeout(() => {
@@ -409,7 +342,7 @@ function initAddToRanking() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     tmdbId: currentSeries.id,
-                    title: title,
+                    title,
                     poster: currentPosterSrc,
                     year: yearVal,
                     watchStatus: selectedStatus,
@@ -430,7 +363,13 @@ function initAddToRanking() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function init() {
     initAddToRanking();
     fetchSeriesDetails();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+    init();
+}

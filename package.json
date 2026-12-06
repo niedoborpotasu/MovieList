@@ -1,0 +1,9 @@
+{
+  "name": "movielist",
+  "private": true,
+  "description": "Helper scripts for MovieList frontend",
+  "scripts": {
+    "sass": "sass frontend/styles.scss frontend/styles.css",
+    "sass:watch": "sass --watch frontend/styles.scss:frontend/styles.css"
+  }
+}

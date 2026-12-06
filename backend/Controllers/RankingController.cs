@@ -109,9 +109,6 @@ public class RankingController : ControllerBase
         return type.Trim().ToLower() switch
         {
             "series" or "tv" => MediaType.Series,
-            "animation" => MediaType.Animation,
-            "anime" => MediaType.Anime,
-            "documentary" => MediaType.Documentary,
             _ => MediaType.Movie
         };
     }

@@ -1,4 +1,8 @@
-const USERS_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.users) || 'http://localhost:5131/api/users';
+import { API_ENDPOINTS } from './config.js';
+import { getCurrentUser, setCurrentUser, logoutUser, requireAuth, authFetch } from './auth.js';
+import './header.js';
+
+const USERS_API_URL = API_ENDPOINTS.users;
 
 let settingsMsgTimeout = null;
 
@@ -75,18 +79,17 @@ function applyUserData(user) {
 }
 
 async function refreshUserData(user) {
-    const current = typeof getCurrentUser === 'function' ? getCurrentUser() : user;
+    const current = getCurrentUser() || user;
     if (!current || !current.id) return;
     try {
         const response = await authFetch(`${USERS_API_URL}/${current.id}`);
         if (response.ok) {
             const latest = await response.json();
-            if (typeof setCurrentUser === 'function') {
-                setCurrentUser(latest);
-            }
+            setCurrentUser(latest);
             applyUserData(latest);
         }
     } catch {
+        // Keep cached session user on temporary network error.
     }
 }
 
@@ -148,9 +151,7 @@ function initPhotoUploads(initialUser) {
                 }
 
                 const updatedUser = await response.json();
-                if (typeof setCurrentUser === 'function') {
-                    setCurrentUser(updatedUser);
-                }
+                setCurrentUser(updatedUser);
                 currentUser = updatedUser;
                 applyUserPhotos(updatedUser);
 
@@ -229,9 +230,7 @@ function initPhotoUploads(initialUser) {
                 }
 
                 const updatedUser = await response.json();
-                if (typeof setCurrentUser === 'function') {
-                    setCurrentUser(updatedUser);
-                }
+                setCurrentUser(updatedUser);
                 currentUser = updatedUser;
                 applyUserPhotos(updatedUser);
 
@@ -268,7 +267,7 @@ function initUserSettings(user) {
         settingsForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const current = typeof getCurrentUser === 'function' ? getCurrentUser() : user;
+            const current = getCurrentUser() || user;
             if (!current || !current.id) return;
 
             const usernameInput = document.getElementById('settingsUsername');
@@ -309,9 +308,7 @@ function initUserSettings(user) {
                 }
 
                 const updatedUser = await response.json();
-                if (typeof setCurrentUser === 'function') {
-                    setCurrentUser(updatedUser);
-                }
+                setCurrentUser(updatedUser);
                 applyUserData(updatedUser);
 
                 showSettingsStatus(statusMsg, 'Profile updated successfully!', false);
@@ -334,25 +331,22 @@ function initUserSettings(user) {
 
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) {
-        logoutBtn.addEventListener('click', () => {
-            if (typeof logoutUser === 'function') {
-                logoutUser();
-            }
-        });
+        logoutBtn.addEventListener('click', () => logoutUser());
     }
 
     initPhotoUploads(user);
     refreshUserData(user);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    let user = null;
-    if (typeof requireAuth === 'function') {
-        user = requireAuth();
-        if (!user) return;
-    } else if (typeof getCurrentUser === 'function') {
-        user = getCurrentUser();
-    }
+function initUserPage() {
+    const user = requireAuth();
+    if (!user) return;
     initUserTabs();
     initUserSettings(user);
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initUserPage, { once: true });
+} else {
+    initUserPage();
+}

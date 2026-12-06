@@ -1,8 +1,10 @@
-function updateHeaderAuth() {
+import { getCurrentUser } from './auth.js';
+
+export function updateHeaderAuth() {
     const navActions = document.querySelector('.nav-actions');
     if (!navActions) return;
 
-    const user = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    const user = getCurrentUser();
     navActions.replaceChildren();
 
     if (user) {
@@ -11,7 +13,7 @@ function updateHeaderAuth() {
         link.className = 'user-link';
 
         const img = document.createElement('img');
-        img.src = (user && user.avatarUrl) ? user.avatarUrl : 'img/user_pfp.png';
+        img.src = user.avatarUrl || 'img/user_pfp.png';
         img.className = 'user-logo';
         img.alt = 'Profile';
 
@@ -28,15 +30,11 @@ function updateHeaderAuth() {
     const currentPage = window.location.pathname.split('/').pop() || 'index.html';
     const navLinks = document.querySelectorAll('.nav-links a');
     for (const link of navLinks) {
-        if (link.getAttribute('href') === currentPage) {
-            link.classList.add('active');
-        } else {
-            link.classList.remove('active');
-        }
+        link.classList.toggle('active', link.getAttribute('href') === currentPage);
     }
 }
 
-async function loadHeader() {
+export async function loadHeader() {
     const headerElement = document.getElementById('main-header');
     if (!headerElement) return;
 
@@ -53,6 +51,10 @@ async function loadHeader() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('auth:updated', updateHeaderAuth);
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', loadHeader, { once: true });
+} else {
     loadHeader();
-});
+}

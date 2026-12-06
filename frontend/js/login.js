@@ -1,5 +1,9 @@
-const USERS_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.users) || 'http://localhost:5131/api/users';
-const LOGIN_API_URL = `${(typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.auth) || 'http://localhost:5131/api/auth'}/login`;
+import { API_ENDPOINTS } from './config.js';
+import { setAuthSession } from './auth.js';
+import './header.js';
+
+const USERS_API_URL = API_ENDPOINTS.users;
+const LOGIN_API_URL = `${API_ENDPOINTS.auth}/login`;
 
 function showMessage(text, isError) {
     const box = document.getElementById('authMessage');
@@ -121,9 +125,7 @@ function initAuthForms() {
                 }
 
                 const authData = await response.json();
-                if (typeof setAuthSession === 'function') {
-                    setAuthSession(authData.token, authData.user);
-                }
+                setAuthSession(authData.token, authData.user);
                 showMessage('Account created successfully! Redirecting...', false);
                 setTimeout(() => {
                     window.location.href = 'user.html';
@@ -171,9 +173,7 @@ function initAuthForms() {
                 }
 
                 const authData = await response.json();
-                if (typeof setAuthSession === 'function') {
-                    setAuthSession(authData.token, authData.user);
-                }
+                setAuthSession(authData.token, authData.user);
                 showMessage('Logged in successfully! Redirecting...', false);
                 setTimeout(() => {
                     window.location.href = 'index.html';
@@ -185,7 +185,13 @@ function initAuthForms() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function init() {
     initAuthTabs();
     initAuthForms();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+    init();
+}

@@ -1,4 +1,6 @@
-const AUTH_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.auth) || 'http://localhost:5131/api/auth';
+import { API_ENDPOINTS } from './config.js';
+
+const AUTH_API_URL = API_ENDPOINTS.auth;
 const AUTH_TOKEN_KEY = 'authToken';
 const CURRENT_USER_KEY = 'currentUser';
 
@@ -6,16 +8,20 @@ const CURRENT_USER_KEY = 'currentUser';
 localStorage.removeItem('currentUser');
 localStorage.removeItem('loggedOut');
 
+function notifyAuthUpdated(user) {
+    window.dispatchEvent(new CustomEvent('auth:updated', { detail: user }));
+}
+
 function isLoginPage() {
     const page = (window.location.pathname.split('/').pop() || '').toLowerCase();
     return page === 'login.html';
 }
 
-function getAuthToken() {
+export function getAuthToken() {
     return sessionStorage.getItem(AUTH_TOKEN_KEY);
 }
 
-function getCurrentUser() {
+export function getCurrentUser() {
     if (!getAuthToken()) {
         return null;
     }
@@ -30,32 +36,35 @@ function getCurrentUser() {
     }
 }
 
-function setAuthSession(token, user) {
+export function setAuthSession(token, user) {
     if (token) {
         sessionStorage.setItem(AUTH_TOKEN_KEY, token);
     }
     if (user) {
         sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
     }
+    notifyAuthUpdated(user || getCurrentUser());
 }
 
-function setCurrentUser(user) {
+export function setCurrentUser(user) {
     if (user) {
         sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+        notifyAuthUpdated(user);
     }
 }
 
-function clearAuthSession() {
+export function clearAuthSession() {
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
     sessionStorage.removeItem(CURRENT_USER_KEY);
+    notifyAuthUpdated(null);
 }
 
-function logoutUser() {
+export function logoutUser() {
     clearAuthSession();
     window.location.href = 'login.html';
 }
 
-function requireAuth() {
+export function requireAuth() {
     const token = getAuthToken();
     const user = getCurrentUser();
     if (!token || !user) {
@@ -68,7 +77,7 @@ function requireAuth() {
     return user;
 }
 
-async function authFetch(url, options = {}) {
+export async function authFetch(url, options = {}) {
     const token = getAuthToken();
     const headers = new Headers(options.headers || {});
     if (token) {
@@ -90,7 +99,7 @@ async function authFetch(url, options = {}) {
     return response;
 }
 
-async function verifySession() {
+export async function verifySession() {
     const token = getAuthToken();
     if (!token) {
         if (!isLoginPage()) {
@@ -115,19 +124,24 @@ async function verifySession() {
         if (response.ok) {
             const user = await response.json();
             setCurrentUser(user);
-            if (typeof updateHeaderAuth === 'function') {
-                updateHeaderAuth();
-            }
             if (isLoginPage()) {
                 window.location.replace('index.html');
             }
             return user;
         }
     } catch {
-        // Keep session on temporary network errors; next API call will report connectivity status.
+        // Keep current session on temporary network errors.
     }
 
     return getCurrentUser();
+}
+
+function runOnReady(fn) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', fn, { once: true });
+    } else {
+        fn();
+    }
 }
 
 // Enforce login immediately on every page except login.html
@@ -136,12 +150,8 @@ if (!isLoginPage()) {
         clearAuthSession();
         window.location.replace('login.html');
     } else {
-        document.addEventListener('DOMContentLoaded', () => {
-            verifySession();
-        });
+        runOnReady(() => verifySession());
     }
 } else if (getAuthToken()) {
-    document.addEventListener('DOMContentLoaded', () => {
-        verifySession();
-    });
+    runOnReady(() => verifySession());
 }

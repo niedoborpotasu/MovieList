@@ -1,3 +1,6 @@
+import './auth.js';
+import './header.js';
+
 function initFriendsPage() {
     const searchInput = document.getElementById('friendsSearchInput');
     const noFriendsMsg = document.getElementById('noFriendsFound');
@@ -36,6 +39,8 @@ function initFriendsPage() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initFriendsPage, { once: true });
+} else {
     initFriendsPage();
-});
+}

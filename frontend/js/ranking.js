@@ -1,4 +1,8 @@
-const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
+import { API_ENDPOINTS } from './config.js';
+import { getCurrentUser, authFetch } from './auth.js';
+import './header.js';
+
+const RANKING_API_URL = API_ENDPOINTS.ranking;
 const MAX_REVIEW_LENGTH = 200;
 
 let rankingItems = [];
@@ -194,7 +198,7 @@ async function loadUserRanking() {
     const grid = document.querySelector('.user-movies-grid');
     if (!grid) return;
 
-    const currentUser = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+    const currentUser = getCurrentUser();
     if (!currentUser) {
         showGridMessage(grid, 'Please sign in to view your ranking.');
         return;
@@ -447,6 +451,8 @@ function initRankingPage() {
     loadUserRanking();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initRankingPage, { once: true });
+} else {
     initRankingPage();
-});
+}
