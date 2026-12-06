@@ -95,6 +95,35 @@ function applyRankingFilters() {
     }
 }
 
+function getDetailsUrl(item) {
+    if (!item || !item.tmdbId) return null;
+    const isSeries = (item.mediaType || '').toLowerCase() === 'series';
+    return `${isSeries ? 'series-details.html' : 'movie-details.html'}?id=${encodeURIComponent(item.tmdbId)}`;
+}
+
+function attachCardNavigation(card, titleEl, item) {
+    const detailsUrl = getDetailsUrl(item);
+    if (!detailsUrl) return;
+
+    card.dataset.tmdbId = item.tmdbId;
+    card.classList.add('is-clickable');
+
+    if (titleEl) {
+        const link = document.createElement('a');
+        link.href = detailsUrl;
+        link.className = 'user-movie-title-link';
+        link.textContent = item.title || '';
+        titleEl.replaceChildren(link);
+    }
+
+    card.addEventListener('click', (e) => {
+        if (e.target.closest('.edit-movie-btn') || e.target.closest('a')) {
+            return;
+        }
+        window.location.href = detailsUrl;
+    });
+}
+
 function createUserMovieCard(item) {
     const ratingDisplay = (item.rating !== null && item.rating !== undefined) ? item.rating : 'N/A';
     const template = document.getElementById('userMovieCardTemplate');
@@ -139,6 +168,7 @@ function createUserMovieCard(item) {
             }
         }
 
+        attachCardNavigation(card, titleEl, item);
         return card;
     }
 
@@ -201,6 +231,7 @@ function createUserMovieCard(item) {
     editBtn.textContent = 'Edit';
 
     card.append(posterDiv, infoDiv, editBtn);
+    attachCardNavigation(card, h3, item);
     return card;
 }
 
