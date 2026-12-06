@@ -121,7 +121,7 @@
                 <div class="profile-friends-section">
                     <div class="profile-friends-header">
                         <h2>Friends (<span id="profileFriendsCount">0</span>)</h2>
-                        <a href="friends.html" class="find-more-friends-btn">Find more friends</a>
+                        <a href="friends.html" id="findMoreFriendsBtn" class="find-more-friends-btn">Find more friends</a>
                     </div>
                     <div class="profile-friends-grid" id="profileFriendsGrid"></div>
                 </div>
@@ -186,6 +186,15 @@
                                 <option value="Public">Public (Everyone)</option>
                             </select>
                             <span class="settings-hint">Choose who can view your movie &amp; series ranking.</span>
+                        </div>
+
+                        <div class="settings-group">
+                            <label for="settingsFriendsListVisibility">Friends list visibility</label>
+                            <select id="settingsFriendsListVisibility" class="settings-input">
+                                <option value="Private">Private (Only me)</option>
+                                <option value="FriendsOnly">Friends only</option>
+                            </select>
+                            <span class="settings-hint">Choose whether your friends can see your friends list.</span>
                         </div>
 
                         <div class="settings-actions">

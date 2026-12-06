@@ -71,7 +71,7 @@ function createActionButton(text, className, onClick) {
     return btn;
 }
 
-function createProfileLink(userId, label = 'View Profile') {
+function createProfileLink(userId, label = 'Show Profile') {
     const link = document.createElement('a');
     link.href = `user.html?id=${encodeURIComponent(userId)}`;
     link.className = 'btn-primary';
@@ -216,7 +216,7 @@ function renderFriendsTab() {
         }
 
         const actions = [
-            createProfileLink(friend.userId, friend.canViewRanking ? 'View Ranking' : 'View Profile'),
+            createProfileLink(friend.userId, 'Show Profile'),
             createActionButton('Remove', 'btn-danger', () =>
                 removeFriendship(friend.friendshipId, `Remove ${friend.username} from your friends?`, 'Friend removed.')
             )
@@ -289,7 +289,7 @@ function renderRequestsTab() {
                 tagText: 'Pending',
                 metaItems: [`Sent on ${new Date(req.createdAt).toLocaleDateString()}`],
                 actions: [
-                    createProfileLink(req.userId, 'View Profile'),
+                    createProfileLink(req.userId, 'Show Profile'),
                     createActionButton('Cancel', 'btn-secondary', () =>
                         removeFriendship(req.friendshipId, null, 'Friend request cancelled.')
                     )
@@ -317,7 +317,7 @@ function renderSearchTab() {
         }
 
         const actions = [
-            createProfileLink(user.userId, user.canViewRanking ? 'View Ranking' : 'View Profile')
+            createProfileLink(user.userId, 'Show Profile')
         ];
 
         let tagText = '';

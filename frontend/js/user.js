@@ -75,6 +75,7 @@ function applyUserData(user) {
     const bioInput = document.getElementById('settingsBio');
     const emailInput = document.getElementById('settingsEmail');
     const visibilitySelect = document.getElementById('settingsRankingVisibility');
+    const friendsVisibilitySelect = document.getElementById('settingsFriendsListVisibility');
 
     if (profileUsername) profileUsername.textContent = user.username || '';
     if (profileBio) profileBio.textContent = user.bio || '';
@@ -82,6 +83,7 @@ function applyUserData(user) {
     if (bioInput) bioInput.value = user.bio || '';
     if (emailInput) emailInput.value = user.email || '';
     if (visibilitySelect) visibilitySelect.value = user.rankingVisibility || 'FriendsOnly';
+    if (friendsVisibilitySelect) friendsVisibilitySelect.value = user.friendsListVisibility || 'FriendsOnly';
 
     applyUserPhotos(user);
 }
@@ -156,7 +158,7 @@ async function loadProfileFriends() {
             const link = document.createElement('a');
             link.href = `user.html?id=${encodeURIComponent(friend.userId)}`;
             link.className = 'friend-action-btn';
-            link.textContent = 'View profile';
+            link.textContent = 'Show Profile';
 
             actions.appendChild(link);
             card.append(img, info, actions);
@@ -223,18 +225,85 @@ function renderExternalMetaBar(profile, reloadProfile) {
     }
 }
 
+function renderExternalFriends(profile) {
+    const grid = document.getElementById('profileFriendsGrid');
+    const countEl = document.getElementById('profileFriendsCount');
+    if (!grid) return;
+
+    grid.replaceChildren();
+
+    if (!profile.canViewFriends) {
+        if (countEl) countEl.textContent = 'Hidden';
+        const msg = document.createElement('p');
+        msg.className = 'ranking-message';
+        msg.textContent = profile.friendsListVisibility === 'Private'
+            ? `${profile.username}'s friends list is private.`
+            : `${profile.username}'s friends list is visible to friends only.`;
+        grid.appendChild(msg);
+        return;
+    }
+
+    const friends = Array.isArray(profile.friends) ? profile.friends : [];
+    if (countEl) countEl.textContent = String(friends.length);
+
+    if (friends.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'ranking-message';
+        empty.textContent = `${profile.username} has no friends yet.`;
+        grid.appendChild(empty);
+        return;
+    }
+
+    const me = getCurrentUser();
+    for (const friend of friends) {
+        const card = document.createElement('div');
+        card.className = 'friend-card';
+
+        const img = document.createElement('img');
+        img.src = friend.avatarUrl || 'img/user_pfp.png';
+        img.className = 'friend-avatar';
+        img.alt = friend.username;
+
+        const info = document.createElement('div');
+        info.className = 'friend-info';
+
+        const name = document.createElement('h3');
+        name.className = 'friend-name';
+        name.textContent = friend.username;
+
+        const bio = document.createElement('p');
+        bio.className = 'friend-status';
+        bio.textContent = friend.bio && friend.bio.trim() ? friend.bio : 'No bio yet.';
+
+        info.append(name, bio);
+
+        const actions = document.createElement('div');
+        actions.className = 'friend-actions';
+
+        const isMe = me && friend.userId === me.id;
+        const link = document.createElement('a');
+        link.href = isMe ? 'user.html' : `user.html?id=${encodeURIComponent(friend.userId)}`;
+        link.className = 'friend-action-btn';
+        link.textContent = isMe ? 'Your Profile' : 'Show Profile';
+
+        actions.appendChild(link);
+        card.append(img, info, actions);
+        grid.appendChild(card);
+    }
+}
+
 async function initOtherUserProfile(targetUserId) {
+    initUserTabs();
+
     const tabRankingBtn = document.getElementById('tabRankingBtn');
-    const tabFriendsBtn = document.getElementById('tabFriendsBtn');
     const tabSettingsBtn = document.getElementById('tabSettingsBtn');
-    const tabFriendsPane = document.getElementById('tab-friends');
     const tabSettingsPane = document.getElementById('tab-settings');
+    const findMoreFriendsBtn = document.getElementById('findMoreFriendsBtn');
 
     if (tabRankingBtn) tabRankingBtn.textContent = 'Ranking';
-    if (tabFriendsBtn) tabFriendsBtn.classList.add('is-hidden');
     if (tabSettingsBtn) tabSettingsBtn.classList.add('is-hidden');
-    if (tabFriendsPane) tabFriendsPane.classList.add('is-hidden');
     if (tabSettingsPane) tabSettingsPane.classList.add('is-hidden');
+    if (findMoreFriendsBtn) findMoreFriendsBtn.classList.add('is-hidden');
 
     async function loadProfile() {
         try {
@@ -258,6 +327,7 @@ async function initOtherUserProfile(targetUserId) {
                 visibility: profile.rankingVisibility,
                 username: profile.username
             });
+            renderExternalFriends(profile);
         } catch {
             const profileUsername = document.getElementById('profileUsername');
             if (profileUsername) profileUsername.textContent = 'User not found';
@@ -266,6 +336,12 @@ async function initOtherUserProfile(targetUserId) {
                 canView: false,
                 visibility: 'Private',
                 username: 'This user'
+            });
+            renderExternalFriends({
+                username: 'This user',
+                canViewFriends: false,
+                friendsListVisibility: 'Private',
+                friends: []
             });
         }
     }
@@ -455,12 +531,14 @@ function initUserSettings(user) {
             const bioInput = document.getElementById('settingsBio');
             const emailInput = document.getElementById('settingsEmail');
             const visibilitySelect = document.getElementById('settingsRankingVisibility');
+            const friendsVisibilitySelect = document.getElementById('settingsFriendsListVisibility');
             const saveBtn = settingsForm.querySelector('.settings-save-btn');
 
             const updatedUsername = usernameInput ? usernameInput.value.trim() : '';
             const updatedBio = bioInput ? bioInput.value.trim() : '';
             const updatedEmail = emailInput ? emailInput.value.trim() : '';
             const updatedVisibility = visibilitySelect ? visibilitySelect.value : 'FriendsOnly';
+            const updatedFriendsVisibility = friendsVisibilitySelect ? friendsVisibilitySelect.value : 'FriendsOnly';
 
             if (!updatedUsername) {
                 showSettingsStatus(statusMsg, 'Username cannot be empty.', true);
@@ -482,7 +560,8 @@ function initUserSettings(user) {
                         username: updatedUsername,
                         bio: updatedBio,
                         email: updatedEmail,
-                        rankingVisibility: updatedVisibility
+                        rankingVisibility: updatedVisibility,
+                        friendsListVisibility: updatedFriendsVisibility
                     })
                 });
 

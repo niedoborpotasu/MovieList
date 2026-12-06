@@ -378,8 +378,10 @@ public class FriendsController : ControllerBase
 
         var isFriend = relStatus == "Friends";
         var canView = CanViewRanking(targetUser.RankingVisibility, isOwnProfile, isFriend);
+        var canViewFriends = isOwnProfile || (isFriend && targetUser.FriendsListVisibility == FriendsListVisibility.FriendsOnly);
 
         var ranking = new List<RankingItemDto>();
+        var friendsList = new List<ProfileFriendDto>();
         int mutualCount = 0;
 
         if (canView)
@@ -414,6 +416,31 @@ public class FriendsController : ControllerBase
             }
         }
 
+        if (canViewFriends)
+        {
+            var targetFriendships = await _context.Friendships
+                .Include(f => f.Requester)
+                .Include(f => f.Addressee)
+                .Where(f => f.Status == FriendshipStatus.Accepted &&
+                            (f.RequesterId == targetUserId || f.AddresseeId == targetUserId))
+                .ToListAsync();
+
+            friendsList = targetFriendships
+                .Select(f =>
+                {
+                    var other = f.RequesterId == targetUserId ? f.Addressee : f.Requester;
+                    return new ProfileFriendDto
+                    {
+                        UserId = other.Id,
+                        Username = other.Username,
+                        Bio = other.Bio,
+                        AvatarUrl = other.AvatarUrl
+                    };
+                })
+                .OrderBy(f => f.Username)
+                .ToList();
+        }
+
         return Ok(new UserProfileViewDto
         {
             UserId = targetUser.Id,
@@ -422,13 +449,17 @@ public class FriendsController : ControllerBase
             AvatarUrl = targetUser.AvatarUrl,
             BannerUrl = targetUser.BannerUrl,
             RankingVisibility = targetUser.RankingVisibility.ToString(),
+            FriendsListVisibility = targetUser.FriendsListVisibility.ToString(),
             RelationshipStatus = relStatus,
             FriendshipId = rel?.Id,
             IsOwnProfile = isOwnProfile,
             CanViewRanking = canView,
+            CanViewFriends = canViewFriends,
             TotalTitlesCount = canView ? ranking.Count : 0,
             MutualTitlesCount = mutualCount,
-            Ranking = ranking
+            FriendsCount = canViewFriends ? friendsList.Count : 0,
+            Ranking = ranking,
+            Friends = friendsList
         });
     }
 }

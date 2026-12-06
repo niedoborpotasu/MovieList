@@ -21,7 +21,11 @@ public class AppDbContext : DbContext
             entity.Property(u => u.Email).UseCollation("NOCASE");
             entity.Property(u => u.Username).UseCollation("NOCASE");
             entity.Property(u => u.RankingVisibility)
-                .HasDefaultValue(RankingVisibility.FriendsOnly);
+                .HasDefaultValue(RankingVisibility.FriendsOnly)
+                .HasSentinel((RankingVisibility)(-1));
+            entity.Property(u => u.FriendsListVisibility)
+                .HasDefaultValue(FriendsListVisibility.FriendsOnly)
+                .HasSentinel((FriendsListVisibility)(-1));
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();

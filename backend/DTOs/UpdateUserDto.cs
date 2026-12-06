@@ -6,4 +6,5 @@ public class UpdateUserDto
     public string? Bio { get; set; }
     public string? Email { get; set; }
     public string? RankingVisibility { get; set; }
+    public string? FriendsListVisibility { get; set; }
 }

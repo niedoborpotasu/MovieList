@@ -55,6 +55,7 @@ public class UsersController : ControllerBase
                 AvatarUrl = u.AvatarUrl,
                 BannerUrl = u.BannerUrl,
                 RankingVisibility = u.RankingVisibility.ToString(),
+                FriendsListVisibility = u.FriendsListVisibility.ToString(),
                 CreatedAt = u.CreatedAt
             })
             .ToListAsync();
@@ -82,6 +83,7 @@ public class UsersController : ControllerBase
                 AvatarUrl = u.AvatarUrl,
                 BannerUrl = u.BannerUrl,
                 RankingVisibility = u.RankingVisibility.ToString(),
+                FriendsListVisibility = u.FriendsListVisibility.ToString(),
                 CreatedAt = u.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -148,6 +150,7 @@ public class UsersController : ControllerBase
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
+            FriendsListVisibility = user.FriendsListVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -268,6 +271,24 @@ public class UsersController : ControllerBase
             user.RankingVisibility = parsedVisibility.Value;
         }
 
+        if (!string.IsNullOrWhiteSpace(dto.FriendsListVisibility))
+        {
+            var normalizedFriendsVis = dto.FriendsListVisibility.Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "").Replace("-", "");
+            FriendsListVisibility? parsedFriendsVis = normalizedFriendsVis switch
+            {
+                "private" => FriendsListVisibility.Private,
+                "friendsonly" or "friends" => FriendsListVisibility.FriendsOnly,
+                _ => null
+            };
+
+            if (parsedFriendsVis == null)
+            {
+                return BadRequest("Invalid friends list visibility. Allowed values: Private, FriendsOnly.");
+            }
+
+            user.FriendsListVisibility = parsedFriendsVis.Value;
+        }
+
         try
         {
             await _context.SaveChangesAsync();
@@ -287,6 +308,7 @@ public class UsersController : ControllerBase
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
+            FriendsListVisibility = user.FriendsListVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -332,6 +354,7 @@ public class UsersController : ControllerBase
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
+            FriendsListVisibility = user.FriendsListVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -377,6 +400,7 @@ public class UsersController : ControllerBase
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
+            FriendsListVisibility = user.FriendsListVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 

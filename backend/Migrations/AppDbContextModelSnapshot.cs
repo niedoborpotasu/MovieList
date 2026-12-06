@@ -108,6 +108,11 @@ namespace backend.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<int>("FriendsListVisibility")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("INTEGER");
 

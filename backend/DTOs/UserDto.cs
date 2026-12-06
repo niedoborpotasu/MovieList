@@ -10,5 +10,6 @@ public class UserDto
     public string? AvatarUrl { get; set; }
     public string? BannerUrl { get; set; }
     public string RankingVisibility { get; set; } = "FriendsOnly";
+    public string FriendsListVisibility { get; set; } = "FriendsOnly";
     public DateTime CreatedAt { get; set; }
 }

@@ -11,5 +11,6 @@ public class User
     public string? AvatarUrl { get; set; }
     public string? BannerUrl { get; set; }
     public RankingVisibility RankingVisibility { get; set; } = RankingVisibility.FriendsOnly;
+    public FriendsListVisibility FriendsListVisibility { get; set; } = FriendsListVisibility.FriendsOnly;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
