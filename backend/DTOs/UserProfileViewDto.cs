@@ -9,6 +9,7 @@ public class UserProfileViewDto
     public string? BannerUrl { get; set; }
     public string RankingVisibility { get; set; } = "FriendsOnly";
     public string FriendsListVisibility { get; set; } = "FriendsOnly";
+    public bool IsDiscoverable { get; set; } = true;
     public string RelationshipStatus { get; set; } = "None";
     public int? FriendshipId { get; set; }
     public bool IsOwnProfile { get; set; }

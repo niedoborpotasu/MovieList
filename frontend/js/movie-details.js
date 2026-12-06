@@ -136,6 +136,68 @@ function showDetailsError(message, buttonText = 'Back to movies', buttonHref = '
     }
 }
 
+function applyUserRankingState(rankingItem) {
+    const summaryEl = document.getElementById('userRankingSummary');
+    const statusSelect = document.getElementById('rankingStatusSelect');
+    const ratingInput = document.getElementById('rankingRatingInput');
+    const addBtn = document.getElementById('addToRankingBtn');
+
+    if (!rankingItem) {
+        if (summaryEl) summaryEl.classList.add('is-hidden');
+        if (addBtn) addBtn.textContent = '+ Add to my ranking';
+        return;
+    }
+
+    if (statusSelect && rankingItem.watchStatus) {
+        for (const opt of statusSelect.options) {
+            if (opt.value.toLowerCase() === rankingItem.watchStatus.toLowerCase()) {
+                opt.selected = true;
+                break;
+            }
+        }
+    }
+
+    if (ratingInput) {
+        ratingInput.value = (rankingItem.rating !== null && rankingItem.rating !== undefined) ? rankingItem.rating : '';
+    }
+
+    if (addBtn) {
+        addBtn.textContent = 'Update ranking';
+    }
+
+    if (summaryEl) {
+        summaryEl.replaceChildren();
+        const statusBadge = document.createElement('span');
+        statusBadge.className = 'user-ranking-pill';
+        statusBadge.textContent = `In your ranking • ${rankingItem.watchStatus}`;
+        summaryEl.appendChild(statusBadge);
+
+        if (rankingItem.rating !== null && rankingItem.rating !== undefined) {
+            const ratingBadge = document.createElement('span');
+            ratingBadge.className = 'user-ranking-pill is-rating';
+            ratingBadge.textContent = `Your rating: ★ ${rankingItem.rating}/10`;
+            summaryEl.appendChild(ratingBadge);
+        }
+
+        summaryEl.classList.remove('is-hidden');
+    }
+}
+
+async function loadExistingMovieRanking(movieId) {
+    if (!getCurrentUser()) return;
+    try {
+        const res = await authFetch(`${RANKING_API_URL}/by-tmdb?tmdbId=${encodeURIComponent(movieId)}&mediaType=Movie`);
+        if (res.status === 204 || !res.ok) {
+            applyUserRankingState(null);
+            return;
+        }
+        const item = await res.json();
+        applyUserRankingState(item);
+    } catch {
+        // Ignore temporary error.
+    }
+}
+
 async function fetchMovieDetails() {
     const params = new URLSearchParams(window.location.search);
     const movieId = params.get('id');
@@ -146,7 +208,10 @@ async function fetchMovieDetails() {
     }
 
     try {
-        const response = await fetch(`${MOVIES_API_URL}/${movieId}`);
+        const [response] = await Promise.all([
+            fetch(`${MOVIES_API_URL}/${movieId}`),
+            loadExistingMovieRanking(movieId)
+        ]);
         if (!response.ok) {
             throw new Error('Movie not found');
         }
@@ -211,7 +276,9 @@ function initAddToRanking() {
                 throw new Error(errText || 'Failed to add to ranking');
             }
 
-            showRankingStatus('Added to ranking!', false);
+            const savedItem = await res.json();
+            applyUserRankingState(savedItem);
+            showRankingStatus('Saved to ranking!', false);
         } catch (err) {
             showRankingStatus(err.message || 'Failed to add to ranking.', true);
         }

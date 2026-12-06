@@ -377,3 +377,89 @@
   grid-column: 1 / -1;
 }
 
+.series-breakdown-btn {
+  margin-top: 8px;
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #F59E0B;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    background-color: #F59E0B;
+    color: #0D111A;
+  }
+}
+
+.series-breakdown-modal {
+  max-width: 540px;
+  max-height: 80vh;
+}
+
+.series-breakdown-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  max-height: 52vh;
+  padding-right: 4px;
+}
+
+.breakdown-season-block {
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.breakdown-season-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.breakdown-season-rating {
+  font-size: 13px;
+  font-weight: 700;
+  color: #FFD700;
+  background-color: rgba(255, 215, 0, 0.15);
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+.breakdown-episodes-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.breakdown-ep-chip {
+  font-size: 12px;
+  color: #94A3B8;
+  background-color: #161D2A;
+  border: 1px solid #2E3A4E;
+  padding: 4px 10px;
+  border-radius: 10px;
+
+  &.is-rated {
+    color: #F59E0B;
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+}
+
+.breakdown-empty {
+  color: #94A3B8;
+  font-size: 14px;
+  margin: 8px 0;
+}
+

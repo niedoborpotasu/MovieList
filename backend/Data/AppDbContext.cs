@@ -11,6 +11,8 @@ public class AppDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<UserMediaItem> UserMediaItems { get; set; }
     public DbSet<Friendship> Friendships { get; set; }
+    public DbSet<UserEpisodeRating> UserEpisodeRatings { get; set; }
+    public DbSet<UserSeasonRating> UserSeasonRatings { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +28,9 @@ public class AppDbContext : DbContext
             entity.Property(u => u.FriendsListVisibility)
                 .HasDefaultValue(FriendsListVisibility.FriendsOnly)
                 .HasSentinel((FriendsListVisibility)(-1));
+            entity.Property(u => u.IsDiscoverable)
+                .HasDefaultValue(true)
+                .ValueGeneratedNever();
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();
@@ -57,6 +62,28 @@ public class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(f => new { f.RequesterId, f.AddresseeId })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<UserEpisodeRating>(entity =>
+        {
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.UserId, e.SeriesTmdbId, e.SeasonNumber, e.EpisodeNumber })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<UserSeasonRating>(entity =>
+        {
+            entity.HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(s => new { s.UserId, s.SeriesTmdbId, s.SeasonNumber })
                 .IsUnique();
         });
     }

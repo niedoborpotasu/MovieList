@@ -7,4 +7,5 @@ public class UpdateUserDto
     public string? Email { get; set; }
     public string? RankingVisibility { get; set; }
     public string? FriendsListVisibility { get; set; }
+    public bool? IsDiscoverable { get; set; }
 }

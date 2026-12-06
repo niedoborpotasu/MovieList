@@ -123,6 +123,60 @@ public class RankingController : ControllerBase
         return int.TryParse(dateString[..4], out var year) ? year : null;
     }
 
+    private async Task AttachSeriesBreakdownsAsync(int userId, List<RankingItemDto> items)
+    {
+        var seriesTmdbIds = items
+            .Where(i => i.TmdbId.HasValue && i.MediaType.Equals("Series", StringComparison.OrdinalIgnoreCase))
+            .Select(i => i.TmdbId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (seriesTmdbIds.Count == 0)
+        {
+            return;
+        }
+
+        var seasonRatings = await _context.UserSeasonRatings
+            .Where(s => s.UserId == userId && seriesTmdbIds.Contains(s.SeriesTmdbId))
+            .OrderBy(s => s.SeasonNumber)
+            .ToListAsync();
+
+        var episodeRatings = await _context.UserEpisodeRatings
+            .Where(e => e.UserId == userId && seriesTmdbIds.Contains(e.SeriesTmdbId))
+            .OrderBy(e => e.SeasonNumber)
+            .ThenBy(e => e.EpisodeNumber)
+            .ToListAsync();
+
+        var seasonsBySeries = seasonRatings
+            .GroupBy(s => s.SeriesTmdbId)
+            .ToDictionary(g => g.Key, g => g.Select(s => new SeasonRatingDto
+            {
+                SeasonNumber = s.SeasonNumber,
+                Rating = s.Rating,
+                UpdatedAt = s.UpdatedAt
+            }).ToList());
+
+        var episodesBySeries = episodeRatings
+            .GroupBy(e => e.SeriesTmdbId)
+            .ToDictionary(g => g.Key, g => g.Select(e => new EpisodeRatingDto
+            {
+                SeasonNumber = e.SeasonNumber,
+                EpisodeNumber = e.EpisodeNumber,
+                IsWatched = e.IsWatched,
+                Rating = e.Rating,
+                UpdatedAt = e.UpdatedAt
+            }).ToList());
+
+        foreach (var item in items)
+        {
+            if (item.TmdbId.HasValue && item.MediaType.Equals("Series", StringComparison.OrdinalIgnoreCase))
+            {
+                item.SeasonRatings = seasonsBySeries.GetValueOrDefault(item.TmdbId.Value) ?? new List<SeasonRatingDto>();
+                item.EpisodeRatings = episodesBySeries.GetValueOrDefault(item.TmdbId.Value) ?? new List<EpisodeRatingDto>();
+            }
+        }
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RankingItemDto>>> GetRanking()
     {
@@ -149,7 +203,52 @@ public class RankingController : ControllerBase
             })
             .ToListAsync();
 
+        await AttachSeriesBreakdownsAsync(currentUserId, items);
         return Ok(items);
+    }
+
+    [HttpGet("by-tmdb")]
+    public async Task<ActionResult<RankingItemDto>> GetByTmdbId([FromQuery] int tmdbId, [FromQuery] string? mediaType)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        if (tmdbId <= 0)
+        {
+            return BadRequest("Invalid TMDB ID.");
+        }
+
+        var parsedMediaType = ParseMediaType(mediaType);
+
+        var item = await _context.UserMediaItems
+            .Include(u => u.MediaItem)
+            .Where(u => u.UserId == currentUserId
+                && u.MediaItem != null
+                && u.MediaItem.TmdbId == tmdbId
+                && u.MediaItem.MediaType == parsedMediaType)
+            .Select(u => new RankingItemDto
+            {
+                Id = u.Id,
+                MediaItemId = u.MediaItemId,
+                TmdbId = u.MediaItem.TmdbId,
+                Title = u.MediaItem.Title,
+                Poster = u.MediaItem.Poster,
+                Year = u.MediaItem.Year,
+                WatchStatus = FormatWatchStatus(u.WatchStatus),
+                Rating = u.Rating,
+                Review = u.Review,
+                MediaType = u.MediaItem.MediaType.ToString()
+            })
+            .FirstOrDefaultAsync();
+
+        if (item == null)
+        {
+            return NoContent();
+        }
+
+        return Ok(item);
     }
 
     [HttpPost]
@@ -447,6 +546,7 @@ public class RankingController : ControllerBase
             MediaType = userMedia.MediaItem != null ? userMedia.MediaItem.MediaType.ToString() : "Movie"
         };
 
+        await AttachSeriesBreakdownsAsync(userMedia.UserId, new List<RankingItemDto> { result });
         return Ok(result);
     }
 

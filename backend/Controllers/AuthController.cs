@@ -88,6 +88,7 @@ public class AuthController : ControllerBase
         BannerUrl = user.BannerUrl,
         RankingVisibility = user.RankingVisibility.ToString(),
         FriendsListVisibility = user.FriendsListVisibility.ToString(),
+        IsDiscoverable = user.IsDiscoverable,
         CreatedAt = user.CreatedAt
     };
 }

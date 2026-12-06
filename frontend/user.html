@@ -115,6 +115,16 @@
                         </div>
                     </div>
                 </div>
+                <div class="movie-modal-backdrop" id="seriesBreakdownBackdrop" aria-hidden="true">
+                    <div class="movie-modal series-breakdown-modal" role="dialog" aria-modal="true" aria-labelledby="seriesBreakdownTitle">
+                        <h3 id="seriesBreakdownTitle">Seasons &amp; Episodes</h3>
+                        <div id="seriesBreakdownBody" class="series-breakdown-body"></div>
+                        <div class="modal-actions">
+                            <a href="series.html" id="seriesBreakdownLink" class="btn-primary is-hidden">Open series page</a>
+                            <button type="button" class="modal-close-btn" id="seriesBreakdownCloseBtn">Close</button>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <section id="tab-friends" class="profile-tab-pane">
@@ -197,6 +207,15 @@
                             <span class="settings-hint">Choose whether your friends can see your friends list.</span>
                         </div>
 
+                        <div class="settings-group">
+                            <label for="settingsIsDiscoverable">Discoverable in search</label>
+                            <select id="settingsIsDiscoverable" class="settings-input">
+                                <option value="true">Yes — others can find me and send friend requests</option>
+                                <option value="false">No — hide me from Find Users and block new requests</option>
+                            </select>
+                            <span class="settings-hint">Existing friends will still see you, and you can still add others.</span>
+                        </div>
+
                         <div class="settings-actions">
                             <button type="submit" class="settings-save-btn">Save Changes</button>
                             <div id="settingsStatusMsg" class="photo-status-msg mt-sm"></div>
@@ -227,6 +246,7 @@
                 </div>
                 <div class="movie-rating-badge">Rating: <strong></strong></div>
                 <p class="movie-user-review is-hidden"></p>
+                <button type="button" class="series-breakdown-btn is-hidden"></button>
             </div>
             <button type="button" class="edit-movie-btn">Edit</button>
         </div>

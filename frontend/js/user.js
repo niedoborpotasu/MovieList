@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from './config.js';
 import { getCurrentUser, setCurrentUser, logoutUser, requireAuth, authFetch } from './auth.js';
 import './header.js';
 import { getRequestedProfileId, isViewingOtherProfile, loadExternalRanking } from './ranking.js';
+import { showConfirmModal } from './confirm-modal.js';
 
 const USERS_API_URL = API_ENDPOINTS.users;
 const FRIENDS_API_URL = API_ENDPOINTS.friends;
@@ -76,6 +77,7 @@ function applyUserData(user) {
     const emailInput = document.getElementById('settingsEmail');
     const visibilitySelect = document.getElementById('settingsRankingVisibility');
     const friendsVisibilitySelect = document.getElementById('settingsFriendsListVisibility');
+    const discoverableSelect = document.getElementById('settingsIsDiscoverable');
 
     if (profileUsername) profileUsername.textContent = user.username || '';
     if (profileBio) profileBio.textContent = user.bio || '';
@@ -84,6 +86,7 @@ function applyUserData(user) {
     if (emailInput) emailInput.value = user.email || '';
     if (visibilitySelect) visibilitySelect.value = user.rankingVisibility || 'FriendsOnly';
     if (friendsVisibilitySelect) friendsVisibilitySelect.value = user.friendsListVisibility || 'FriendsOnly';
+    if (discoverableSelect) discoverableSelect.value = user.isDiscoverable === false ? 'false' : 'true';
 
     applyUserPhotos(user);
 }
@@ -203,7 +206,13 @@ function renderExternalMetaBar(profile, reloadProfile) {
 
     if (profile.relationshipStatus === 'Friends') {
         metaBar.appendChild(createBtn('Remove Friend', 'btn-danger', async () => {
-            if (!confirm(`Remove ${profile.username} from your friends?`)) return;
+            const confirmed = await showConfirmModal({
+                title: 'Remove friend',
+                message: `Are you sure you want to remove ${profile.username} from your friends?`,
+                confirmText: 'Remove',
+                danger: true
+            });
+            if (!confirmed) return;
             const res = await authFetch(`${FRIENDS_API_URL}/${profile.friendshipId}`, { method: 'DELETE' });
             if (res.ok) await reloadProfile();
         }));
@@ -217,11 +226,16 @@ function renderExternalMetaBar(profile, reloadProfile) {
             const res = await authFetch(`${FRIENDS_API_URL}/accept/${profile.friendshipId}`, { method: 'POST' });
             if (res.ok) await reloadProfile();
         }));
-    } else {
+    } else if (profile.isDiscoverable !== false) {
         metaBar.appendChild(createBtn('Add Friend', 'btn-accent', async () => {
             const res = await authFetch(`${FRIENDS_API_URL}/request/${profile.userId}`, { method: 'POST' });
             if (res.ok) await reloadProfile();
         }));
+    } else {
+        const closedBadge = document.createElement('span');
+        closedBadge.className = 'profile-visibility-badge';
+        closedBadge.textContent = 'Not accepting friend requests';
+        metaBar.appendChild(closedBadge);
     }
 }
 
@@ -532,6 +546,7 @@ function initUserSettings(user) {
             const emailInput = document.getElementById('settingsEmail');
             const visibilitySelect = document.getElementById('settingsRankingVisibility');
             const friendsVisibilitySelect = document.getElementById('settingsFriendsListVisibility');
+            const discoverableSelect = document.getElementById('settingsIsDiscoverable');
             const saveBtn = settingsForm.querySelector('.settings-save-btn');
 
             const updatedUsername = usernameInput ? usernameInput.value.trim() : '';
@@ -539,6 +554,7 @@ function initUserSettings(user) {
             const updatedEmail = emailInput ? emailInput.value.trim() : '';
             const updatedVisibility = visibilitySelect ? visibilitySelect.value : 'FriendsOnly';
             const updatedFriendsVisibility = friendsVisibilitySelect ? friendsVisibilitySelect.value : 'FriendsOnly';
+            const updatedIsDiscoverable = discoverableSelect ? discoverableSelect.value === 'true' : true;
 
             if (!updatedUsername) {
                 showSettingsStatus(statusMsg, 'Username cannot be empty.', true);
@@ -561,7 +577,8 @@ function initUserSettings(user) {
                         bio: updatedBio,
                         email: updatedEmail,
                         rankingVisibility: updatedVisibility,
-                        friendsListVisibility: updatedFriendsVisibility
+                        friendsListVisibility: updatedFriendsVisibility,
+                        isDiscoverable: updatedIsDiscoverable
                     })
                 });
 

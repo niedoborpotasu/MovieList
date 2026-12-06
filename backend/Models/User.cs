@@ -12,5 +12,6 @@ public class User
     public string? BannerUrl { get; set; }
     public RankingVisibility RankingVisibility { get; set; } = RankingVisibility.FriendsOnly;
     public FriendsListVisibility FriendsListVisibility { get; set; } = FriendsListVisibility.FriendsOnly;
+    public bool IsDiscoverable { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

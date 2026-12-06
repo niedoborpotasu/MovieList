@@ -40,6 +40,8 @@
                         <strong>Creator:</strong> <span id="seriesCreator">Not specified</span>
                     </div>
 
+                    <div id="userRankingSummary" class="user-ranking-summary is-hidden"></div>
+
                     <div class="movie-actions-row">
                         <select id="rankingStatusSelect" class="add-to-ranking-select">
                             <option value="Watching">Watching</option>
@@ -79,10 +81,18 @@
                     <span class="season-name"></span>
                 </div>
                 <div class="season-header-right">
+                    <span class="season-user-rating is-hidden"></span>
+                    <span class="season-progress is-hidden"></span>
                     <span class="season-meta"></span>
                 </div>
             </button>
             <div class="season-episodes is-hidden">
+                <div class="season-rating-bar">
+                    <span class="season-rating-label">Your season rating (1-10):</span>
+                    <input type="number" class="season-rating-input" min="1" max="10" step="0.1" placeholder="Rate season">
+                    <button type="button" class="season-rating-save-btn">Save</button>
+                    <span class="season-rating-status"></span>
+                </div>
                 <div class="season-loading is-hidden">Loading episodes...</div>
                 <div class="season-error is-hidden">Failed to load episodes.</div>
                 <div class="episodes-list"></div>
@@ -106,6 +116,15 @@
                     <span class="episode-runtime"></span>
                 </div>
                 <p class="episode-overview"></p>
+                <div class="episode-user-actions">
+                    <label class="episode-watched-toggle">
+                        <input type="checkbox" class="episode-watched-cb">
+                        <span>Watched</span>
+                    </label>
+                    <input type="number" class="episode-rating-input" min="1" max="10" step="0.1" placeholder="Your rating (1-10)">
+                    <button type="button" class="episode-save-btn">Save</button>
+                    <span class="episode-save-status"></span>
+                </div>
             </div>
         </div>
     </template>

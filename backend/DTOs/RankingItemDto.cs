@@ -12,4 +12,6 @@ public class RankingItemDto
     public double? Rating { get; set; }
     public string? Review { get; set; }
     public string MediaType { get; set; } = "Movie";
+    public List<SeasonRatingDto> SeasonRatings { get; set; } = new();
+    public List<EpisodeRatingDto> EpisodeRatings { get; set; } = new();
 }

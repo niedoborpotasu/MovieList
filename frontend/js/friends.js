@@ -1,13 +1,18 @@
 import { API_ENDPOINTS } from './config.js';
 import { authFetch } from './auth.js';
 import './header.js';
+import { showConfirmModal } from './confirm-modal.js';
 
 const FRIENDS_API_URL = API_ENDPOINTS.friends;
+const PAGE_SIZE = 10;
 
 let activeTab = 'friends';
 let cachedFriends = [];
 let cachedRequests = [];
 let searchResults = [];
+let friendsVisibleCount = PAGE_SIZE;
+let searchPage = 1;
+let searchTotalPages = 1;
 let searchAbortController = null;
 let statusTimeout = null;
 
@@ -166,9 +171,12 @@ async function acceptFriendRequest(friendshipId) {
     }
 }
 
-async function removeFriendship(friendshipId, confirmText, successText) {
-    if (confirmText && !confirm(confirmText)) {
-        return;
+async function removeFriendship(friendshipId, confirmOptions, successText) {
+    if (confirmOptions) {
+        const confirmed = await showConfirmModal(confirmOptions);
+        if (!confirmed) {
+            return;
+        }
     }
 
     try {
@@ -186,19 +194,29 @@ async function removeFriendship(friendshipId, confirmText, successText) {
     }
 }
 
+function updateLoadMoreButton(hasMore, label) {
+    const btn = document.getElementById('friendsLoadMoreBtn');
+    if (!btn) return;
+    if (label) btn.textContent = label;
+    btn.classList.toggle('is-hidden', !hasMore);
+}
+
 function renderFriendsTab() {
     const grid = document.getElementById('friendsGrid');
     const searchInput = document.getElementById('friendsSearchInput');
     if (!grid) return;
 
     const filterVal = searchInput ? searchInput.value.toLowerCase().trim() : '';
-    const list = cachedFriends.filter((f) => {
-        if (!filterVal) return true;
-        return f.username.toLowerCase().includes(filterVal)
-            || (f.bio && f.bio.toLowerCase().includes(filterVal));
-    });
+    const list = cachedFriends
+        .filter((f) => {
+            if (!filterVal) return true;
+            return f.username.toLowerCase().includes(filterVal)
+                || (f.bio && f.bio.toLowerCase().includes(filterVal));
+        })
+        .sort((a, b) => a.username.localeCompare(b.username, undefined, { sensitivity: 'base' }));
 
     if (list.length === 0) {
+        updateLoadMoreButton(false);
         setEmptyMessage(
             cachedFriends.length === 0
                 ? 'You have no friends yet. Open the "Find Users" tab to add someone!'
@@ -208,7 +226,8 @@ function renderFriendsTab() {
     }
 
     clearEmptyMessage();
-    const cards = list.map((friend) => {
+    const visibleSlice = list.slice(0, friendsVisibleCount);
+    const cards = visibleSlice.map((friend) => {
         const metaItems = [formatVisibilityLabel(friend.rankingVisibility)];
         if (friend.canViewRanking) {
             metaItems.push(`${friend.totalTitlesCount} titles in ranking`);
@@ -218,7 +237,16 @@ function renderFriendsTab() {
         const actions = [
             createProfileLink(friend.userId, 'Show Profile'),
             createActionButton('Remove', 'btn-danger', () =>
-                removeFriendship(friend.friendshipId, `Remove ${friend.username} from your friends?`, 'Friend removed.')
+                removeFriendship(
+                    friend.friendshipId,
+                    {
+                        title: 'Remove friend',
+                        message: `Are you sure you want to remove ${friend.username} from your friends?`,
+                        confirmText: 'Remove',
+                        danger: true
+                    },
+                    'Friend removed.'
+                )
             )
         ];
 
@@ -233,11 +261,14 @@ function renderFriendsTab() {
     });
 
     grid.replaceChildren(...cards);
+    updateLoadMoreButton(friendsVisibleCount < list.length, 'Load more friends');
 }
 
 function renderRequestsTab() {
     const grid = document.getElementById('friendsGrid');
     if (!grid) return;
+
+    updateLoadMoreButton(false);
 
     if (cachedRequests.length === 0) {
         setEmptyMessage('No pending friend requests.');
@@ -305,6 +336,7 @@ function renderSearchTab() {
     if (!grid) return;
 
     if (searchResults.length === 0) {
+        updateLoadMoreButton(false);
         setEmptyMessage('No users found.');
         return;
     }
@@ -327,7 +359,16 @@ function renderSearchTab() {
             tagText = 'Friend';
             actions.push(
                 createActionButton('Remove', 'btn-danger', () =>
-                    removeFriendship(user.friendshipId, `Remove ${user.username} from your friends?`, 'Friend removed.')
+                    removeFriendship(
+                        user.friendshipId,
+                        {
+                            title: 'Remove friend',
+                            message: `Are you sure you want to remove ${user.username} from your friends?`,
+                            confirmText: 'Remove',
+                            danger: true
+                        },
+                        'Friend removed.'
+                    )
                 )
             );
         } else if (user.relationshipStatus === 'PendingSent') {
@@ -361,6 +402,7 @@ function renderSearchTab() {
     });
 
     grid.replaceChildren(...cards);
+    updateLoadMoreButton(searchPage < searchTotalPages, 'Load more users');
 }
 
 function renderActiveTab() {
@@ -385,9 +427,17 @@ async function loadRequests() {
     cachedRequests = await res.json();
 }
 
-async function searchUsers() {
+async function searchUsers(isAppend = false) {
     const searchInput = document.getElementById('friendsSearchInput');
     const query = searchInput ? searchInput.value.trim() : '';
+
+    if (isAppend) {
+        searchPage++;
+    } else {
+        searchPage = 1;
+        searchResults = [];
+        updateLoadMoreButton(false);
+    }
 
     if (searchAbortController) {
         searchAbortController.abort();
@@ -397,17 +447,26 @@ async function searchUsers() {
     try {
         const params = new URLSearchParams();
         if (query) params.append('query', query);
+        params.append('page', String(searchPage));
+        params.append('pageSize', String(PAGE_SIZE));
+
         const res = await authFetch(`${FRIENDS_API_URL}/search?${params.toString()}`, {
             signal: searchAbortController.signal
         });
         if (!res.ok) throw new Error('Failed to search users');
-        searchResults = await res.json();
+
+        const data = await res.json();
+        const pageItems = Array.isArray(data) ? data : (data.results || []);
+        searchTotalPages = Array.isArray(data) ? 1 : (data.totalPages || 1);
+        searchResults = isAppend ? [...searchResults, ...pageItems] : pageItems;
+
         if (activeTab === 'search') {
             renderSearchTab();
         }
     } catch (err) {
         if (err && err.name === 'AbortError') return;
-        if (activeTab === 'search') {
+        if (activeTab === 'search' && !isAppend) {
+            updateLoadMoreButton(false);
             setEmptyMessage('Unable to search users right now.');
         }
     }
@@ -418,17 +477,20 @@ async function refreshAllData() {
         await Promise.all([loadFriends(), loadRequests()]);
         updateCounts();
         if (activeTab === 'search') {
-            await searchUsers();
+            await searchUsers(false);
         } else {
             renderActiveTab();
         }
     } catch {
+        updateLoadMoreButton(false);
         setEmptyMessage('Unable to load friends right now. Please try again later.');
     }
 }
 
 function switchTab(tabName) {
     activeTab = tabName;
+    friendsVisibleCount = PAGE_SIZE;
+
     const tabButtons = document.querySelectorAll('.friends-tab-btn');
     for (const btn of tabButtons) {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -442,8 +504,9 @@ function switchTab(tabName) {
     }
 
     if (tabName === 'search') {
+        updateLoadMoreButton(false);
         setEmptyMessage('Searching users...');
-        searchUsers();
+        searchUsers(false);
     } else {
         renderActiveTab();
     }
@@ -465,8 +528,21 @@ function initFriendsPage() {
         searchInput.addEventListener('input', () => {
             if (activeTab === 'search') {
                 clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => searchUsers(), 300);
+                debounceTimer = setTimeout(() => searchUsers(false), 300);
             } else if (activeTab === 'friends') {
+                friendsVisibleCount = PAGE_SIZE;
+                renderFriendsTab();
+            }
+        });
+    }
+
+    const loadMoreBtn = document.getElementById('friendsLoadMoreBtn');
+    if (loadMoreBtn) {
+        loadMoreBtn.addEventListener('click', () => {
+            if (activeTab === 'search') {
+                searchUsers(true);
+            } else if (activeTab === 'friends') {
+                friendsVisibleCount += PAGE_SIZE;
                 renderFriendsTab();
             }
         });

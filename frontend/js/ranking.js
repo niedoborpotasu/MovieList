@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from './config.js';
 import { getCurrentUser, authFetch } from './auth.js';
 import './header.js';
+import { showConfirmModal } from './confirm-modal.js';
 
 const RANKING_API_URL = API_ENDPOINTS.ranking;
 const MAX_REVIEW_LENGTH = 200;
@@ -74,11 +75,125 @@ function attachCardNavigation(card, titleEl, item) {
     }
 
     card.addEventListener('click', (e) => {
-        if (e.target.closest('.edit-movie-btn') || e.target.closest('a')) {
+        if (e.target.closest('.edit-movie-btn') || e.target.closest('.series-breakdown-btn') || e.target.closest('a')) {
             return;
         }
         window.location.href = detailsUrl;
     });
+}
+
+function openSeriesBreakdownModal(item) {
+    const backdrop = document.getElementById('seriesBreakdownBackdrop');
+    const titleEl = document.getElementById('seriesBreakdownTitle');
+    const bodyEl = document.getElementById('seriesBreakdownBody');
+    const linkEl = document.getElementById('seriesBreakdownLink');
+    const closeBtn = document.getElementById('seriesBreakdownCloseBtn');
+    if (!backdrop || !bodyEl) return;
+
+    lastFocusedElement = document.activeElement;
+    if (titleEl) {
+        titleEl.textContent = `${item.title || 'Series'} — Seasons & Episodes`;
+    }
+
+    if (linkEl) {
+        const url = getDetailsUrl(item);
+        if (url) {
+            linkEl.href = url;
+            linkEl.classList.remove('is-hidden');
+        } else {
+            linkEl.classList.add('is-hidden');
+        }
+    }
+
+    const seasonRatings = Array.isArray(item.seasonRatings) ? item.seasonRatings : [];
+    const episodeRatings = Array.isArray(item.episodeRatings) ? item.episodeRatings : [];
+
+    const seasonNumbers = new Set();
+    const seasonRatingMap = new Map();
+    const episodesBySeason = new Map();
+
+    for (const sr of seasonRatings) {
+        seasonNumbers.add(sr.seasonNumber);
+        if (sr.rating !== null && sr.rating !== undefined) {
+            seasonRatingMap.set(sr.seasonNumber, sr.rating);
+        }
+    }
+
+    for (const ep of episodeRatings) {
+        seasonNumbers.add(ep.seasonNumber);
+        if (!episodesBySeason.has(ep.seasonNumber)) {
+            episodesBySeason.set(ep.seasonNumber, []);
+        }
+        episodesBySeason.get(ep.seasonNumber).push(ep);
+    }
+
+    bodyEl.replaceChildren();
+
+    const sortedSeasons = Array.from(seasonNumbers).sort((a, b) => a - b);
+    if (sortedSeasons.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'breakdown-empty';
+        empty.textContent = 'No season or episode ratings saved yet.';
+        bodyEl.appendChild(empty);
+    } else {
+        for (const seasonNum of sortedSeasons) {
+            const block = document.createElement('div');
+            block.className = 'breakdown-season-block';
+
+            const header = document.createElement('div');
+            header.className = 'breakdown-season-header';
+
+            const seasonLabel = document.createElement('strong');
+            seasonLabel.textContent = seasonNum === 0 ? 'Specials' : `Season ${seasonNum}`;
+            header.appendChild(seasonLabel);
+
+            const rating = seasonRatingMap.get(seasonNum);
+            if (rating !== undefined && rating !== null) {
+                const badge = document.createElement('span');
+                badge.className = 'breakdown-season-rating';
+                badge.textContent = `★ ${rating}/10`;
+                header.appendChild(badge);
+            }
+
+            block.appendChild(header);
+
+            const eps = (episodesBySeason.get(seasonNum) || []).sort((a, b) => a.episodeNumber - b.episodeNumber);
+            if (eps.length > 0) {
+                const epList = document.createElement('div');
+                epList.className = 'breakdown-episodes-grid';
+                for (const ep of eps) {
+                    const chip = document.createElement('span');
+                    chip.className = 'breakdown-ep-chip';
+                    if (ep.rating !== null && ep.rating !== undefined) {
+                        chip.textContent = `Ep ${ep.episodeNumber}: ★ ${ep.rating}/10`;
+                        chip.classList.add('is-rated');
+                    } else {
+                        chip.textContent = `Ep ${ep.episodeNumber}: ✓ Watched`;
+                    }
+                    epList.appendChild(chip);
+                }
+                block.appendChild(epList);
+            }
+
+            bodyEl.appendChild(block);
+        }
+    }
+
+    backdrop.classList.add('is-open');
+    backdrop.setAttribute('aria-hidden', 'false');
+    if (closeBtn) closeBtn.focus();
+}
+
+function closeSeriesBreakdownModal() {
+    const backdrop = document.getElementById('seriesBreakdownBackdrop');
+    if (backdrop) {
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+    }
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        lastFocusedElement.focus();
+        lastFocusedElement = null;
+    }
 }
 
 function createUserMovieCard(item) {
@@ -101,6 +216,7 @@ function createUserMovieCard(item) {
     const statusEl = card.querySelector('.movie-status-tag');
     const ratingEl = card.querySelector('.movie-rating-badge strong');
     const reviewEl = card.querySelector('.movie-user-review');
+    const breakdownBtn = card.querySelector('.series-breakdown-btn');
     const editBtn = card.querySelector('.edit-movie-btn');
 
     if (item.poster && img) {
@@ -122,6 +238,22 @@ function createUserMovieCard(item) {
             reviewEl.classList.remove('is-hidden');
         } else {
             reviewEl.classList.add('is-hidden');
+        }
+    }
+
+    if (breakdownBtn && mediaType.toLowerCase() === 'series') {
+        const seasonsCount = Array.isArray(item.seasonRatings) ? item.seasonRatings.length : 0;
+        const episodesCount = Array.isArray(item.episodeRatings) ? item.episodeRatings.length : 0;
+        if (seasonsCount > 0 || episodesCount > 0) {
+            const parts = [];
+            if (seasonsCount > 0) parts.push(`${seasonsCount} season${seasonsCount > 1 ? 's' : ''}`);
+            if (episodesCount > 0) parts.push(`${episodesCount} ep${episodesCount > 1 ? 's' : ''}`);
+            breakdownBtn.textContent = `Seasons & Episodes (${parts.join(' • ')})`;
+            breakdownBtn.classList.remove('is-hidden');
+            breakdownBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openSeriesBreakdownModal(item);
+            });
         }
     }
 
@@ -410,7 +542,14 @@ async function deleteModalItem() {
         return;
     }
 
-    if (!confirm('Are you sure you want to remove this title from your ranking?')) {
+    const item = rankingItems.find((x) => x.id === currentEditingItemId);
+    const confirmed = await showConfirmModal({
+        title: 'Remove from ranking',
+        message: `Are you sure you want to remove "${item?.title || 'this title'}" from your ranking?`,
+        confirmText: 'Remove',
+        danger: true
+    });
+    if (!confirmed) {
         return;
     }
 
@@ -493,8 +632,27 @@ function initRankingPage() {
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modalBackdrop.classList.contains('is-open')) {
-                closeModal();
+            if (e.key === 'Escape') {
+                if (modalBackdrop.classList.contains('is-open')) {
+                    closeModal();
+                }
+                const breakdownBackdrop = document.getElementById('seriesBreakdownBackdrop');
+                if (breakdownBackdrop && breakdownBackdrop.classList.contains('is-open')) {
+                    closeSeriesBreakdownModal();
+                }
+            }
+        });
+    }
+
+    const breakdownBackdrop = document.getElementById('seriesBreakdownBackdrop');
+    if (breakdownBackdrop) {
+        const closeBtn = document.getElementById('seriesBreakdownCloseBtn');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', closeSeriesBreakdownModal);
+        }
+        breakdownBackdrop.addEventListener('click', (e) => {
+            if (e.target === breakdownBackdrop) {
+                closeSeriesBreakdownModal();
             }
         });
     }

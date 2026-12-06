@@ -450,6 +450,202 @@
   margin-top: 2px;
 }
 
+.user-ranking-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-ranking-pill {
+  font-size: 13px;
+  font-weight: 600;
+  color: #F59E0B;
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 4px 12px;
+  border-radius: 14px;
+
+  &.is-rating {
+    color: #FFD700;
+    background-color: rgba(255, 215, 0, 0.14);
+    border-color: rgba(255, 215, 0, 0.35);
+    font-weight: 700;
+  }
+}
+
+.season-user-rating {
+  font-size: 12px;
+  font-weight: 700;
+  color: #FFD700;
+  background-color: rgba(255, 215, 0, 0.14);
+  border: 1px solid rgba(255, 215, 0, 0.35);
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+.season-rating-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(46, 58, 78, 0.7);
+}
+
+.season-rating-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #D8E3ED;
+}
+
+.season-rating-input {
+  width: 135px;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  color: #ffffff;
+  padding: 5px 10px;
+  border-radius: 16px;
+  font-size: 13px;
+  outline: none;
+
+  &:focus {
+    border-color: #F59E0B;
+  }
+}
+
+.season-rating-save-btn {
+  background-color: #F59E0B;
+  color: #0D111A;
+  border: none;
+  padding: 5px 14px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background-color: #D97706;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.season-rating-status {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+
+  &.is-visible {
+    opacity: 1;
+  }
+
+  &.success {
+    color: #34D399;
+  }
+
+  &.error {
+    color: #F87171;
+  }
+}
+
+.season-progress {
+  font-size: 12px;
+  font-weight: 600;
+  color: #F59E0B;
+  background-color: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+.episode-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.episode-watched-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #D8E3ED;
+  cursor: pointer;
+  user-select: none;
+
+  input[type="checkbox"] {
+    accent-color: #F59E0B;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+}
+
+.episode-rating-input {
+  width: 145px;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  color: #ffffff;
+  padding: 5px 10px;
+  border-radius: 16px;
+  font-size: 13px;
+  outline: none;
+
+  &:focus {
+    border-color: #F59E0B;
+  }
+}
+
+.episode-save-btn {
+  background-color: #F59E0B;
+  color: #0D111A;
+  border: none;
+  padding: 5px 14px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background-color: #D97706;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.episode-save-status {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+
+  &.is-visible {
+    opacity: 1;
+  }
+
+  &.success {
+    color: #34D399;
+  }
+
+  &.error {
+    color: #F87171;
+  }
+}
+
 @media (max-width: 860px) {
   .movie-details-hero {
     flex-direction: column;

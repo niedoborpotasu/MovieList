@@ -56,6 +56,7 @@ public class UsersController : ControllerBase
                 BannerUrl = u.BannerUrl,
                 RankingVisibility = u.RankingVisibility.ToString(),
                 FriendsListVisibility = u.FriendsListVisibility.ToString(),
+                IsDiscoverable = u.IsDiscoverable,
                 CreatedAt = u.CreatedAt
             })
             .ToListAsync();
@@ -84,6 +85,7 @@ public class UsersController : ControllerBase
                 BannerUrl = u.BannerUrl,
                 RankingVisibility = u.RankingVisibility.ToString(),
                 FriendsListVisibility = u.FriendsListVisibility.ToString(),
+                IsDiscoverable = u.IsDiscoverable,
                 CreatedAt = u.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -151,6 +153,7 @@ public class UsersController : ControllerBase
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
             FriendsListVisibility = user.FriendsListVisibility.ToString(),
+            IsDiscoverable = user.IsDiscoverable,
             CreatedAt = user.CreatedAt
         };
 
@@ -289,6 +292,11 @@ public class UsersController : ControllerBase
             user.FriendsListVisibility = parsedFriendsVis.Value;
         }
 
+        if (dto.IsDiscoverable.HasValue)
+        {
+            user.IsDiscoverable = dto.IsDiscoverable.Value;
+        }
+
         try
         {
             await _context.SaveChangesAsync();
@@ -309,6 +317,7 @@ public class UsersController : ControllerBase
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
             FriendsListVisibility = user.FriendsListVisibility.ToString(),
+            IsDiscoverable = user.IsDiscoverable,
             CreatedAt = user.CreatedAt
         };
 
@@ -355,6 +364,7 @@ public class UsersController : ControllerBase
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
             FriendsListVisibility = user.FriendsListVisibility.ToString(),
+            IsDiscoverable = user.IsDiscoverable,
             CreatedAt = user.CreatedAt
         };
 
@@ -401,6 +411,7 @@ public class UsersController : ControllerBase
             BannerUrl = user.BannerUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
             FriendsListVisibility = user.FriendsListVisibility.ToString(),
+            IsDiscoverable = user.IsDiscoverable,
             CreatedAt = user.CreatedAt
         };
 

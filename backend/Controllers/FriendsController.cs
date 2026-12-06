@@ -144,15 +144,22 @@ public class FriendsController : ControllerBase
     }
 
     [HttpGet("search")]
-    public async Task<ActionResult<IEnumerable<UserSearchResultDto>>> SearchUsers([FromQuery] string? query)
+    public async Task<ActionResult<PagedResultDto<UserSearchResultDto>>> SearchUsers(
+        [FromQuery] string? query,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
             return Unauthorized();
         }
 
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
         var trimmed = query?.Trim() ?? string.Empty;
-        IQueryable<User> usersQuery = _context.Users.Where(u => u.Id != currentUserId);
+        IQueryable<User> usersQuery = _context.Users
+            .Where(u => u.Id != currentUserId && u.IsDiscoverable);
 
         if (!string.IsNullOrWhiteSpace(trimmed))
         {
@@ -160,9 +167,13 @@ public class FriendsController : ControllerBase
             usersQuery = usersQuery.Where(u => u.Username.ToLower().Contains(lowered));
         }
 
+        var totalResults = await usersQuery.CountAsync();
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalResults / (double)pageSize));
+
         var users = await usersQuery
             .OrderBy(u => u.Username)
-            .Take(25)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
         var userIds = users.Select(u => u.Id).ToList();
@@ -224,7 +235,13 @@ public class FriendsController : ControllerBase
             };
         }).ToList();
 
-        return Ok(results);
+        return Ok(new PagedResultDto<UserSearchResultDto>
+        {
+            Page = page,
+            TotalPages = totalPages,
+            TotalResults = totalResults,
+            Results = results
+        });
     }
 
     [HttpPost("request/{targetUserId}")]
@@ -240,8 +257,8 @@ public class FriendsController : ControllerBase
             return BadRequest("You cannot add yourself as a friend.");
         }
 
-        var targetExists = await _context.Users.AnyAsync(u => u.Id == targetUserId);
-        if (!targetExists)
+        var targetUser = await _context.Users.FindAsync(targetUserId);
+        if (targetUser == null)
         {
             return NotFound("User not found.");
         }
@@ -266,6 +283,11 @@ public class FriendsController : ControllerBase
             existing.Status = FriendshipStatus.Accepted;
             await _context.SaveChangesAsync();
             return Ok(new { friendshipId = existing.Id, status = "Friends" });
+        }
+
+        if (!targetUser.IsDiscoverable)
+        {
+            return BadRequest("This user does not accept friend requests.");
         }
 
         var friendship = new Friendship
@@ -414,6 +436,55 @@ public class FriendsController : ControllerBase
 
                 mutualCount = ranking.Count(r => myMediaIds.Contains(r.MediaItemId));
             }
+
+            var seriesTmdbIds = ranking
+                .Where(r => r.TmdbId.HasValue && r.MediaType.Equals("Series", StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.TmdbId!.Value)
+                .Distinct()
+                .ToList();
+
+            if (seriesTmdbIds.Count > 0)
+            {
+                var seasonRatings = await _context.UserSeasonRatings
+                    .Where(s => s.UserId == targetUserId && seriesTmdbIds.Contains(s.SeriesTmdbId))
+                    .OrderBy(s => s.SeasonNumber)
+                    .ToListAsync();
+
+                var episodeRatings = await _context.UserEpisodeRatings
+                    .Where(e => e.UserId == targetUserId && seriesTmdbIds.Contains(e.SeriesTmdbId))
+                    .OrderBy(e => e.SeasonNumber)
+                    .ThenBy(e => e.EpisodeNumber)
+                    .ToListAsync();
+
+                var seasonsBySeries = seasonRatings
+                    .GroupBy(s => s.SeriesTmdbId)
+                    .ToDictionary(g => g.Key, g => g.Select(s => new SeasonRatingDto
+                    {
+                        SeasonNumber = s.SeasonNumber,
+                        Rating = s.Rating,
+                        UpdatedAt = s.UpdatedAt
+                    }).ToList());
+
+                var episodesBySeries = episodeRatings
+                    .GroupBy(e => e.SeriesTmdbId)
+                    .ToDictionary(g => g.Key, g => g.Select(e => new EpisodeRatingDto
+                    {
+                        SeasonNumber = e.SeasonNumber,
+                        EpisodeNumber = e.EpisodeNumber,
+                        IsWatched = e.IsWatched,
+                        Rating = e.Rating,
+                        UpdatedAt = e.UpdatedAt
+                    }).ToList());
+
+                foreach (var item in ranking)
+                {
+                    if (item.TmdbId.HasValue && item.MediaType.Equals("Series", StringComparison.OrdinalIgnoreCase))
+                    {
+                        item.SeasonRatings = seasonsBySeries.GetValueOrDefault(item.TmdbId.Value) ?? new List<SeasonRatingDto>();
+                        item.EpisodeRatings = episodesBySeries.GetValueOrDefault(item.TmdbId.Value) ?? new List<EpisodeRatingDto>();
+                    }
+                }
+            }
         }
 
         if (canViewFriends)
@@ -450,6 +521,7 @@ public class FriendsController : ControllerBase
             BannerUrl = targetUser.BannerUrl,
             RankingVisibility = targetUser.RankingVisibility.ToString(),
             FriendsListVisibility = targetUser.FriendsListVisibility.ToString(),
+            IsDiscoverable = targetUser.IsDiscoverable,
             RelationshipStatus = relStatus,
             FriendshipId = rel?.Id,
             IsOwnProfile = isOwnProfile,
