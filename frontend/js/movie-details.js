@@ -255,6 +255,7 @@ function initAddToRanking() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
+                    tmdbId: currentMovie.id,
                     title: currentMovie.title,
                     poster: currentPosterSrc,
                     year: yearVal,

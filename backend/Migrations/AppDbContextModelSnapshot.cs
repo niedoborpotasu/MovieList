@@ -158,12 +158,19 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("TmdbId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("Year")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("DirectorId");
+
+                    b.HasIndex("TmdbId", "MediaType")
+                        .IsUnique()
+                        .HasFilter("\"TmdbId\" IS NOT NULL");
 
                     b.ToTable("MediaItems");
                 });
@@ -222,7 +229,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("INTEGER");
@@ -233,9 +241,16 @@ namespace backend.Migrations
 
                     b.Property<string>("Username")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("Username")
+                        .IsUnique();
 
                     b.ToTable("Users");
                 });
@@ -307,7 +322,8 @@ namespace backend.Migrations
 
                     b.HasIndex("MediaItemId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "MediaItemId")
+                        .IsUnique();
 
                     b.ToTable("UserMediaItems");
                 });

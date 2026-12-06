@@ -2,6 +2,7 @@ namespace backend.DTOs;
 
 public class AddRankingDto
 {
+    public int? TmdbId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Poster { get; set; }
     public int? Year { get; set; }

@@ -127,7 +127,14 @@ public class UsersController : ControllerBase
         user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict("Username or email is already taken.");
+        }
 
         var result = new UserDto
         {
@@ -239,7 +246,14 @@ public class UsersController : ControllerBase
             user.Bio = dto.Bio.Trim();
         }
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict("Username or email is already taken.");
+        }
 
         var result = new UserDto
         {

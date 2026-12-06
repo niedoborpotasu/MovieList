@@ -1,5 +1,6 @@
 namespace backend.Controllers;
 
+using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using backend.Data;
 using backend.Models;
 using backend.DTOs;
+using backend.Services;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -14,10 +16,12 @@ using backend.DTOs;
 public class RankingController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly TmdbService _tmdbService;
 
-    public RankingController(AppDbContext context)
+    public RankingController(AppDbContext context, TmdbService tmdbService)
     {
         _context = context;
+        _tmdbService = tmdbService;
     }
 
     private bool TryGetCurrentUserId(out int userId)
@@ -113,6 +117,16 @@ public class RankingController : ControllerBase
         };
     }
 
+    private static int? ParseYear(string? dateString)
+    {
+        if (string.IsNullOrWhiteSpace(dateString) || dateString.Length < 4)
+        {
+            return null;
+        }
+
+        return int.TryParse(dateString[..4], out var year) ? year : null;
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RankingItemDto>>> GetRanking()
     {
@@ -128,6 +142,7 @@ public class RankingController : ControllerBase
             {
                 Id = u.Id,
                 MediaItemId = u.MediaItemId,
+                TmdbId = u.MediaItem != null ? u.MediaItem.TmdbId : null,
                 Title = u.MediaItem != null ? u.MediaItem.Title : "Unknown",
                 Poster = u.MediaItem != null ? u.MediaItem.Poster : null,
                 Year = u.MediaItem != null ? u.MediaItem.Year : null,
@@ -149,9 +164,14 @@ public class RankingController : ControllerBase
             return Unauthorized();
         }
 
-        if (string.IsNullOrWhiteSpace(dto.Title))
+        if (dto.TmdbId.HasValue && dto.TmdbId.Value <= 0)
         {
-            return BadRequest("Title is required.");
+            return BadRequest("Invalid TMDB ID.");
+        }
+
+        if (!dto.TmdbId.HasValue && string.IsNullOrWhiteSpace(dto.Title))
+        {
+            return BadRequest("Either TmdbId or Title is required.");
         }
 
         if (!TryParseWatchStatus(dto.WatchStatus, out var parsedStatus))
@@ -177,20 +197,129 @@ public class RankingController : ControllerBase
             return Unauthorized("User not found.");
         }
 
-        var trimmedTitle = dto.Title.Trim();
         var parsedMediaType = ParseMediaType(dto.MediaType);
-        var media = await _context.MediaItems.FirstOrDefaultAsync(m => m.Title == trimmedTitle && m.MediaType == parsedMediaType);
-        if (media == null)
+        MediaItem? media = null;
+
+        if (dto.TmdbId.HasValue)
         {
-            media = new MediaItem
+            var tmdbId = dto.TmdbId.Value;
+            media = await _context.MediaItems
+                .FirstOrDefaultAsync(m => m.TmdbId == tmdbId && m.MediaType == parsedMediaType);
+
+            if (media == null)
             {
-                Title = trimmedTitle,
-                Poster = dto.Poster,
-                Year = dto.Year,
-                MediaType = parsedMediaType
-            };
-            _context.MediaItems.Add(media);
-            await _context.SaveChangesAsync();
+                string? resolvedTitle = null;
+                string? resolvedPoster = null;
+                int? resolvedYear = null;
+
+                try
+                {
+                    if (parsedMediaType == MediaType.Series)
+                    {
+                        var show = await _tmdbService.GetTvShowDetailsAsync(tmdbId);
+                        if (show != null)
+                        {
+                            resolvedTitle = show.Name;
+                            resolvedPoster = !string.IsNullOrWhiteSpace(show.PosterPath)
+                                ? $"https://image.tmdb.org/t/p/w500{show.PosterPath}"
+                                : null;
+                            resolvedYear = ParseYear(show.FirstAirDate);
+                        }
+                    }
+                    else
+                    {
+                        var movie = await _tmdbService.GetMovieDetailsAsync(tmdbId);
+                        if (movie != null)
+                        {
+                            resolvedTitle = movie.Title;
+                            resolvedPoster = !string.IsNullOrWhiteSpace(movie.PosterPath)
+                                ? $"https://image.tmdb.org/t/p/w500{movie.PosterPath}"
+                                : null;
+                            resolvedYear = ParseYear(movie.ReleaseDate);
+                        }
+                    }
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+                {
+                    return BadRequest("Title not found on TMDB.");
+                }
+                catch (HttpRequestException)
+                {
+                    if (string.IsNullOrWhiteSpace(dto.Title))
+                    {
+                        return StatusCode(502, "Unable to verify title with TMDB.");
+                    }
+                }
+
+                var finalTitle = !string.IsNullOrWhiteSpace(resolvedTitle)
+                    ? resolvedTitle.Trim()
+                    : dto.Title.Trim();
+                var finalPoster = resolvedPoster ?? dto.Poster;
+                var finalYear = resolvedYear ?? dto.Year;
+
+                if (string.IsNullOrWhiteSpace(finalTitle))
+                {
+                    return BadRequest("Title not found on TMDB.");
+                }
+
+                // Upgrade a legacy record without TmdbId if title, type, and year match
+                media = await _context.MediaItems.FirstOrDefaultAsync(m =>
+                    m.TmdbId == null &&
+                    m.Title == finalTitle &&
+                    m.MediaType == parsedMediaType &&
+                    m.Year == finalYear);
+
+                if (media != null)
+                {
+                    media.TmdbId = tmdbId;
+                    media.Poster ??= finalPoster;
+                }
+                else
+                {
+                    media = new MediaItem
+                    {
+                        TmdbId = tmdbId,
+                        Title = finalTitle,
+                        Poster = finalPoster,
+                        Year = finalYear,
+                        MediaType = parsedMediaType
+                    };
+                    _context.MediaItems.Add(media);
+                }
+
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    _context.Entry(media).State = EntityState.Detached;
+                    media = await _context.MediaItems
+                        .FirstOrDefaultAsync(m => m.TmdbId == tmdbId && m.MediaType == parsedMediaType);
+                    if (media == null)
+                    {
+                        return Conflict("Could not save media item due to a concurrent update.");
+                    }
+                }
+            }
+        }
+        else
+        {
+            var trimmedTitle = dto.Title.Trim();
+            media = await _context.MediaItems
+                .FirstOrDefaultAsync(m => m.Title == trimmedTitle && m.MediaType == parsedMediaType && m.Year == dto.Year);
+            if (media == null)
+            {
+                media = new MediaItem
+                {
+                    Title = trimmedTitle,
+                    Poster = dto.Poster,
+                    Year = dto.Year,
+                    MediaType = parsedMediaType
+                };
+                _context.MediaItems.Add(media);
+                await _context.SaveChangesAsync();
+            }
         }
 
         var userMedia = await _context.UserMediaItems
@@ -230,12 +359,20 @@ public class RankingController : ControllerBase
             }
         }
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict("This title is already in your ranking.");
+        }
 
         var result = new RankingItemDto
         {
             Id = userMedia.Id,
             MediaItemId = media.Id,
+            TmdbId = media.TmdbId,
             Title = media.Title,
             Poster = media.Poster,
             Year = media.Year,
@@ -306,6 +443,7 @@ public class RankingController : ControllerBase
         {
             Id = userMedia.Id,
             MediaItemId = userMedia.MediaItemId,
+            TmdbId = userMedia.MediaItem != null ? userMedia.MediaItem.TmdbId : null,
             Title = userMedia.MediaItem != null ? userMedia.MediaItem.Title : "Unknown",
             Poster = userMedia.MediaItem != null ? userMedia.MediaItem.Poster : null,
             Year = userMedia.MediaItem != null ? userMedia.MediaItem.Year : null,
