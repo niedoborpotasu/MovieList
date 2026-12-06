@@ -5,5 +5,6 @@ export const API_ENDPOINTS = {
     movies: `${API_BASE_URL}/movies`,
     series: `${API_BASE_URL}/series`,
     ranking: `${API_BASE_URL}/ranking`,
-    users: `${API_BASE_URL}/users`
+    users: `${API_BASE_URL}/users`,
+    friends: `${API_BASE_URL}/friends`
 };

@@ -447,3 +447,33 @@
   display: none;
 }
 
+.profile-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.profile-visibility-badge {
+  display: inline-block;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.profile-visibility-badge.is-mutual {
+  color: #F59E0B;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.settings-hint {
+  font-size: 12px;
+  color: #94A3B8;
+  opacity: 0.85;
+}
+

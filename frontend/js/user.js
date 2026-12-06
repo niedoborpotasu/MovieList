@@ -1,10 +1,20 @@
 import { API_ENDPOINTS } from './config.js';
 import { getCurrentUser, setCurrentUser, logoutUser, requireAuth, authFetch } from './auth.js';
 import './header.js';
+import { getRequestedProfileId, isViewingOtherProfile, loadExternalRanking } from './ranking.js';
 
 const USERS_API_URL = API_ENDPOINTS.users;
+const FRIENDS_API_URL = API_ENDPOINTS.friends;
 
 let settingsMsgTimeout = null;
+
+function formatVisibilityLabel(visibility) {
+    switch (visibility) {
+        case 'Private': return 'Private ranking';
+        case 'Public': return 'Public ranking';
+        default: return 'Friends-only ranking';
+    }
+}
 
 function showSettingsStatus(msgElement, text, isError) {
     if (!msgElement) return;
@@ -35,11 +45,7 @@ function initUserTabs() {
             btn.classList.add('active');
 
             for (const pane of tabPanes) {
-                if (pane.id === targetTabId) {
-                    pane.classList.add('active');
-                } else {
-                    pane.classList.remove('active');
-                }
+                pane.classList.toggle('active', pane.id === targetTabId);
             }
         });
     }
@@ -52,8 +58,8 @@ function applyUserPhotos(user) {
     const profileBanner = document.getElementById('profileBanner');
     const bannerPreview = document.getElementById('bannerPreview');
 
-    const avatarUrl = (user && user.avatarUrl) ? user.avatarUrl : 'img/user_pfp.png';
-    const bannerUrl = (user && user.bannerUrl) ? user.bannerUrl : 'img/banner.png';
+    const avatarUrl = user.avatarUrl || 'img/user_pfp.png';
+    const bannerUrl = user.bannerUrl || 'img/banner.png';
 
     if (profileAvatar) profileAvatar.src = avatarUrl;
     if (avatarPreview) avatarPreview.src = avatarUrl;
@@ -68,12 +74,14 @@ function applyUserData(user) {
     const usernameInput = document.getElementById('settingsUsername');
     const bioInput = document.getElementById('settingsBio');
     const emailInput = document.getElementById('settingsEmail');
+    const visibilitySelect = document.getElementById('settingsRankingVisibility');
 
     if (profileUsername) profileUsername.textContent = user.username || '';
     if (profileBio) profileBio.textContent = user.bio || '';
     if (usernameInput) usernameInput.value = user.username || '';
     if (bioInput) bioInput.value = user.bio || '';
     if (emailInput) emailInput.value = user.email || '';
+    if (visibilitySelect) visibilitySelect.value = user.rankingVisibility || 'FriendsOnly';
 
     applyUserPhotos(user);
 }
@@ -91,6 +99,178 @@ async function refreshUserData(user) {
     } catch {
         // Keep cached session user on temporary network error.
     }
+}
+
+async function loadProfileFriends() {
+    const grid = document.getElementById('profileFriendsGrid');
+    const countEl = document.getElementById('profileFriendsCount');
+    if (!grid) return;
+
+    try {
+        const res = await authFetch(FRIENDS_API_URL);
+        if (!res.ok) throw new Error('Failed to load friends');
+        const friends = await res.json();
+
+        if (countEl) countEl.textContent = String(friends.length);
+        grid.replaceChildren();
+
+        if (friends.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'ranking-message';
+            empty.textContent = 'No friends yet. Use "Find more friends" to connect with others!';
+            grid.appendChild(empty);
+            return;
+        }
+
+        for (const friend of friends) {
+            const card = document.createElement('div');
+            card.className = 'friend-card';
+
+            const img = document.createElement('img');
+            img.src = friend.avatarUrl || 'img/user_pfp.png';
+            img.className = 'friend-avatar';
+            img.alt = friend.username;
+
+            const info = document.createElement('div');
+            info.className = 'friend-info';
+
+            const name = document.createElement('h3');
+            name.className = 'friend-name';
+            name.textContent = friend.username;
+
+            const status = document.createElement('p');
+            status.className = 'friend-status';
+            status.textContent = formatVisibilityLabel(friend.rankingVisibility);
+
+            const shared = document.createElement('span');
+            shared.className = 'friend-shared';
+            shared.textContent = friend.canViewRanking
+                ? `${friend.mutualTitlesCount} mutual titles • ${friend.totalTitlesCount} total`
+                : 'Ranking hidden';
+
+            info.append(name, status, shared);
+
+            const actions = document.createElement('div');
+            actions.className = 'friend-actions';
+
+            const link = document.createElement('a');
+            link.href = `user.html?id=${encodeURIComponent(friend.userId)}`;
+            link.className = 'friend-action-btn';
+            link.textContent = 'View profile';
+
+            actions.appendChild(link);
+            card.append(img, info, actions);
+            grid.appendChild(card);
+        }
+    } catch {
+        grid.replaceChildren();
+        const err = document.createElement('p');
+        err.className = 'ranking-message';
+        err.textContent = 'Unable to load friends right now.';
+        grid.appendChild(err);
+    }
+}
+
+function renderExternalMetaBar(profile, reloadProfile) {
+    const metaBar = document.getElementById('profileMetaBar');
+    if (!metaBar) return;
+
+    metaBar.replaceChildren();
+    metaBar.classList.remove('is-hidden');
+
+    const visibilityBadge = document.createElement('span');
+    visibilityBadge.className = 'profile-visibility-badge';
+    visibilityBadge.textContent = formatVisibilityLabel(profile.rankingVisibility);
+    metaBar.appendChild(visibilityBadge);
+
+    if (profile.canViewRanking && profile.mutualTitlesCount > 0) {
+        const mutualBadge = document.createElement('span');
+        mutualBadge.className = 'profile-visibility-badge is-mutual';
+        mutualBadge.textContent = `${profile.mutualTitlesCount} mutual titles`;
+        metaBar.appendChild(mutualBadge);
+    }
+
+    const createBtn = (label, className, handler) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = className;
+        btn.textContent = label;
+        btn.addEventListener('click', handler);
+        return btn;
+    };
+
+    if (profile.relationshipStatus === 'Friends') {
+        metaBar.appendChild(createBtn('Remove Friend', 'btn-danger', async () => {
+            if (!confirm(`Remove ${profile.username} from your friends?`)) return;
+            const res = await authFetch(`${FRIENDS_API_URL}/${profile.friendshipId}`, { method: 'DELETE' });
+            if (res.ok) await reloadProfile();
+        }));
+    } else if (profile.relationshipStatus === 'PendingSent') {
+        metaBar.appendChild(createBtn('Cancel Request', 'btn-secondary', async () => {
+            const res = await authFetch(`${FRIENDS_API_URL}/${profile.friendshipId}`, { method: 'DELETE' });
+            if (res.ok) await reloadProfile();
+        }));
+    } else if (profile.relationshipStatus === 'PendingReceived') {
+        metaBar.appendChild(createBtn('Accept Friend Request', 'btn-accent', async () => {
+            const res = await authFetch(`${FRIENDS_API_URL}/accept/${profile.friendshipId}`, { method: 'POST' });
+            if (res.ok) await reloadProfile();
+        }));
+    } else {
+        metaBar.appendChild(createBtn('Add Friend', 'btn-accent', async () => {
+            const res = await authFetch(`${FRIENDS_API_URL}/request/${profile.userId}`, { method: 'POST' });
+            if (res.ok) await reloadProfile();
+        }));
+    }
+}
+
+async function initOtherUserProfile(targetUserId) {
+    const tabRankingBtn = document.getElementById('tabRankingBtn');
+    const tabFriendsBtn = document.getElementById('tabFriendsBtn');
+    const tabSettingsBtn = document.getElementById('tabSettingsBtn');
+    const tabFriendsPane = document.getElementById('tab-friends');
+    const tabSettingsPane = document.getElementById('tab-settings');
+
+    if (tabRankingBtn) tabRankingBtn.textContent = 'Ranking';
+    if (tabFriendsBtn) tabFriendsBtn.classList.add('is-hidden');
+    if (tabSettingsBtn) tabSettingsBtn.classList.add('is-hidden');
+    if (tabFriendsPane) tabFriendsPane.classList.add('is-hidden');
+    if (tabSettingsPane) tabSettingsPane.classList.add('is-hidden');
+
+    async function loadProfile() {
+        try {
+            const res = await authFetch(`${FRIENDS_API_URL}/${targetUserId}/profile`);
+            if (!res.ok) {
+                throw new Error('User not found.');
+            }
+            const profile = await res.json();
+            document.title = `${profile.username} - MovieList`;
+
+            const profileUsername = document.getElementById('profileUsername');
+            const profileBio = document.getElementById('profileBio');
+            if (profileUsername) profileUsername.textContent = profile.username;
+            if (profileBio) profileBio.textContent = profile.bio || '';
+
+            applyUserPhotos(profile);
+            renderExternalMetaBar(profile, loadProfile);
+            loadExternalRanking({
+                items: profile.ranking,
+                canView: profile.canViewRanking,
+                visibility: profile.rankingVisibility,
+                username: profile.username
+            });
+        } catch {
+            const profileUsername = document.getElementById('profileUsername');
+            if (profileUsername) profileUsername.textContent = 'User not found';
+            loadExternalRanking({
+                items: [],
+                canView: false,
+                visibility: 'Private',
+                username: 'This user'
+            });
+        }
+    }
+
+    await loadProfile();
 }
 
 function initPhotoUploads(initialUser) {
@@ -249,6 +429,7 @@ function initPhotoUploads(initialUser) {
             }
         });
     }
+
     window.addEventListener('beforeunload', () => {
         if (avatarPreviewObjectUrl) URL.revokeObjectURL(avatarPreviewObjectUrl);
         if (bannerPreviewObjectUrl) URL.revokeObjectURL(bannerPreviewObjectUrl);
@@ -273,11 +454,13 @@ function initUserSettings(user) {
             const usernameInput = document.getElementById('settingsUsername');
             const bioInput = document.getElementById('settingsBio');
             const emailInput = document.getElementById('settingsEmail');
+            const visibilitySelect = document.getElementById('settingsRankingVisibility');
             const saveBtn = settingsForm.querySelector('.settings-save-btn');
 
             const updatedUsername = usernameInput ? usernameInput.value.trim() : '';
             const updatedBio = bioInput ? bioInput.value.trim() : '';
             const updatedEmail = emailInput ? emailInput.value.trim() : '';
+            const updatedVisibility = visibilitySelect ? visibilitySelect.value : 'FriendsOnly';
 
             if (!updatedUsername) {
                 showSettingsStatus(statusMsg, 'Username cannot be empty.', true);
@@ -298,7 +481,8 @@ function initUserSettings(user) {
                     body: JSON.stringify({
                         username: updatedUsername,
                         bio: updatedBio,
-                        email: updatedEmail
+                        email: updatedEmail,
+                        rankingVisibility: updatedVisibility
                     })
                 });
 
@@ -341,8 +525,15 @@ function initUserSettings(user) {
 function initUserPage() {
     const user = requireAuth();
     if (!user) return;
-    initUserTabs();
-    initUserSettings(user);
+
+    if (isViewingOtherProfile()) {
+        const requestedId = getRequestedProfileId();
+        initOtherUserProfile(requestedId);
+    } else {
+        initUserTabs();
+        initUserSettings(user);
+        loadProfileFriends();
+    }
 }
 
 if (document.readyState === 'loading') {

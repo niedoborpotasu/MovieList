@@ -8,6 +8,22 @@ const MAX_REVIEW_LENGTH = 200;
 let rankingItems = [];
 let currentEditingItemId = null;
 let lastFocusedElement = null;
+let isReadOnlyMode = false;
+let lockedRankingMessage = null;
+
+export function getRequestedProfileId() {
+    const params = new URLSearchParams(window.location.search);
+    const idParam = params.get('id');
+    if (!idParam) return null;
+    const parsed = parseInt(idParam, 10);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function isViewingOtherProfile() {
+    const requestedId = getRequestedProfileId();
+    const currentUser = getCurrentUser();
+    return requestedId !== null && (!currentUser || requestedId !== currentUser.id);
+}
 
 function updateReviewCounter() {
     const input = document.getElementById('modalReviewInput');
@@ -110,7 +126,11 @@ function createUserMovieCard(item) {
     }
 
     if (editBtn) {
-        editBtn.addEventListener('click', () => openEditModal(item.id));
+        if (isReadOnlyMode) {
+            editBtn.remove();
+        } else {
+            editBtn.addEventListener('click', () => openEditModal(item.id));
+        }
     }
 
     attachCardNavigation(card, titleEl, item);
@@ -119,7 +139,16 @@ function createUserMovieCard(item) {
 
 function renderFilteredRanking() {
     const grid = document.querySelector('.user-movies-grid');
+    const filterPanel = document.querySelector('.ranking-filter-panel');
     if (!grid) return;
+
+    if (lockedRankingMessage) {
+        if (filterPanel) filterPanel.classList.add('is-hidden');
+        showGridMessage(grid, lockedRankingMessage);
+        return;
+    }
+
+    if (filterPanel) filterPanel.classList.remove('is-hidden');
 
     const checkboxes = document.querySelectorAll('.status-filters input[name="status"]');
     const checkedValues = [];
@@ -135,7 +164,12 @@ function renderFilteredRanking() {
     }
 
     if (rankingItems.length === 0) {
-        showGridMessage(grid, 'Your ranking is empty. Add movies or series to your ranking!');
+        showGridMessage(
+            grid,
+            isReadOnlyMode
+                ? 'This user has no titles in their ranking yet.'
+                : 'Your ranking is empty. Add movies or series to your ranking!'
+        );
         return;
     }
 
@@ -194,6 +228,20 @@ function renderFilteredRanking() {
     grid.replaceChildren(...cards);
 }
 
+export function loadExternalRanking({ items, canView, visibility, username }) {
+    isReadOnlyMode = true;
+    if (!canView) {
+        rankingItems = [];
+        lockedRankingMessage = visibility === 'Private'
+            ? `${username}'s ranking is private.`
+            : `${username}'s ranking is visible to friends only. Add them as a friend to see it!`;
+    } else {
+        lockedRankingMessage = null;
+        rankingItems = Array.isArray(items) ? items : [];
+    }
+    renderFilteredRanking();
+}
+
 async function loadUserRanking() {
     const grid = document.querySelector('.user-movies-grid');
     if (!grid) return;
@@ -204,6 +252,8 @@ async function loadUserRanking() {
         return;
     }
 
+    isReadOnlyMode = false;
+    lockedRankingMessage = null;
     showGridMessage(grid, 'Loading your ranking...');
 
     try {
@@ -221,6 +271,7 @@ async function loadUserRanking() {
 }
 
 function openEditModal(itemId) {
+    if (isReadOnlyMode) return;
     const item = rankingItems.find((x) => x.id === itemId);
     if (!item) return;
 
@@ -448,7 +499,12 @@ function initRankingPage() {
         });
     }
 
-    loadUserRanking();
+    if (!isViewingOtherProfile()) {
+        loadUserRanking();
+    } else {
+        const grid = document.querySelector('.user-movies-grid');
+        if (grid) showGridMessage(grid, 'Loading ranking...');
+    }
 }
 
 if (document.readyState === 'loading') {

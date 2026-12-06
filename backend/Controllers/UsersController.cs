@@ -54,6 +54,7 @@ public class UsersController : ControllerBase
                 IsAdmin = u.IsAdmin,
                 AvatarUrl = u.AvatarUrl,
                 BannerUrl = u.BannerUrl,
+                RankingVisibility = u.RankingVisibility.ToString(),
                 CreatedAt = u.CreatedAt
             })
             .ToListAsync();
@@ -80,6 +81,7 @@ public class UsersController : ControllerBase
                 IsAdmin = u.IsAdmin,
                 AvatarUrl = u.AvatarUrl,
                 BannerUrl = u.BannerUrl,
+                RankingVisibility = u.RankingVisibility.ToString(),
                 CreatedAt = u.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -145,6 +147,7 @@ public class UsersController : ControllerBase
             IsAdmin = user.IsAdmin,
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
+            RankingVisibility = user.RankingVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -246,6 +249,25 @@ public class UsersController : ControllerBase
             user.Bio = dto.Bio.Trim();
         }
 
+        if (!string.IsNullOrWhiteSpace(dto.RankingVisibility))
+        {
+            var normalizedVisibility = dto.RankingVisibility.Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "").Replace("-", "");
+            RankingVisibility? parsedVisibility = normalizedVisibility switch
+            {
+                "private" => RankingVisibility.Private,
+                "friendsonly" or "friends" => RankingVisibility.FriendsOnly,
+                "public" => RankingVisibility.Public,
+                _ => null
+            };
+
+            if (parsedVisibility == null)
+            {
+                return BadRequest("Invalid ranking visibility. Allowed values: Private, FriendsOnly, Public.");
+            }
+
+            user.RankingVisibility = parsedVisibility.Value;
+        }
+
         try
         {
             await _context.SaveChangesAsync();
@@ -264,6 +286,7 @@ public class UsersController : ControllerBase
             IsAdmin = user.IsAdmin,
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
+            RankingVisibility = user.RankingVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -308,6 +331,7 @@ public class UsersController : ControllerBase
             IsAdmin = user.IsAdmin,
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
+            RankingVisibility = user.RankingVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 
@@ -352,6 +376,7 @@ public class UsersController : ControllerBase
             IsAdmin = user.IsAdmin,
             AvatarUrl = user.AvatarUrl,
             BannerUrl = user.BannerUrl,
+            RankingVisibility = user.RankingVisibility.ToString(),
             CreatedAt = user.CreatedAt
         };
 

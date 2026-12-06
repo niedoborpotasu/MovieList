@@ -16,15 +16,16 @@
                 <div class="info-holder">
                     <h1 class="profile-username" id="profileUsername"></h1>
                     <p class="profile-bio" id="profileBio"></p>
+                    <div id="profileMetaBar" class="profile-meta-bar is-hidden"></div>
                 </div>
             </div>
         </div>
 
         <div class="profile-nav-bar container">
             <div class="profile-tabs">
-                <button class="profile-tab-btn active" data-tab="tab-ranking">My ranking</button>
-                <button class="profile-tab-btn" data-tab="tab-friends">Friends</button>
-                <button class="profile-tab-btn" data-tab="tab-settings">Settings</button>
+                <button class="profile-tab-btn active" id="tabRankingBtn" data-tab="tab-ranking">My ranking</button>
+                <button class="profile-tab-btn" id="tabFriendsBtn" data-tab="tab-friends">Friends</button>
+                <button class="profile-tab-btn" id="tabSettingsBtn" data-tab="tab-settings">Settings</button>
             </div>
         </div>
 
@@ -119,58 +120,10 @@
             <section id="tab-friends" class="profile-tab-pane">
                 <div class="profile-friends-section">
                     <div class="profile-friends-header">
-                        <h2>Friends (4)</h2>
+                        <h2>Friends (<span id="profileFriendsCount">0</span>)</h2>
                         <a href="friends.html" class="find-more-friends-btn">Find more friends</a>
                     </div>
-                    <div class="profile-friends-grid">
-                        <div class="friend-card">
-                            <img src="img/user_pfp.png" class="friend-avatar" alt="Bruce Wayne">
-                            <div class="friend-info">
-                                <h3 class="friend-name">Bruce Wayne</h3>
-                                <p class="friend-status">Watching: The Batman</p>
-                                <span class="friend-shared">18 movies in common</span>
-                            </div>
-                            <div class="friend-actions">
-                                <a href="friends.html" class="friend-action-btn">View profile</a>
-                            </div>
-                        </div>
-
-                        <div class="friend-card">
-                            <img src="img/user_pfp.png" class="friend-avatar" alt="Peter Parker">
-                            <div class="friend-info">
-                                <h3 class="friend-name">Peter Parker</h3>
-                                <p class="friend-status">Completed: Spider-Man 2</p>
-                                <span class="friend-shared">24 movies in common</span>
-                            </div>
-                            <div class="friend-actions">
-                                <a href="friends.html" class="friend-action-btn">View profile</a>
-                            </div>
-                        </div>
-
-                        <div class="friend-card">
-                            <img src="img/user_pfp.png" class="friend-avatar" alt="Steve Rogers">
-                            <div class="friend-info">
-                                <h3 class="friend-name">Steve Rogers</h3>
-                                <p class="friend-status">To Watch: Top Gun: Maverick</p>
-                                <span class="friend-shared">12 movies in common</span>
-                            </div>
-                            <div class="friend-actions">
-                                <a href="friends.html" class="friend-action-btn">View profile</a>
-                            </div>
-                        </div>
-
-                        <div class="friend-card">
-                            <img src="img/user_pfp.png" class="friend-avatar" alt="Natasha Romanoff">
-                            <div class="friend-info">
-                                <h3 class="friend-name">Natasha Romanoff</h3>
-                                <p class="friend-status">Watching: Mission: Impossible</p>
-                                <span class="friend-shared">15 movies in common</span>
-                            </div>
-                            <div class="friend-actions">
-                                <a href="friends.html" class="friend-action-btn">View profile</a>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="profile-friends-grid" id="profileFriendsGrid"></div>
                 </div>
             </section>
 
@@ -223,6 +176,16 @@
                         <div class="settings-group">
                             <label for="settingsEmail">Email</label>
                             <input type="email" id="settingsEmail" class="settings-input">
+                        </div>
+
+                        <div class="settings-group">
+                            <label for="settingsRankingVisibility">Ranking visibility</label>
+                            <select id="settingsRankingVisibility" class="settings-input">
+                                <option value="Private">Private (Only me)</option>
+                                <option value="FriendsOnly">Friends only</option>
+                                <option value="Public">Public (Everyone)</option>
+                            </select>
+                            <span class="settings-hint">Choose who can view your movie &amp; series ranking.</span>
                         </div>
 
                         <div class="settings-actions">

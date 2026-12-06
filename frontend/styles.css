@@ -1371,6 +1371,74 @@ main.container p {
   margin-top: 40px;
 }
 
+.friends-status-msg {
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.friends-status-msg.success {
+  background-color: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34D399;
+}
+
+.friends-status-msg.error {
+  background-color: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #F87171;
+}
+
+.requests-group-title {
+  font-size: 18px;
+  color: #D8E3ED;
+  margin: 8px 0 4px 0;
+}
+
+.friend-tag.is-accent {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #F59E0B;
+}
+
+.btn-accent {
+  display: inline-block;
+  text-align: center;
+  background-color: #F59E0B;
+  color: #0D111A;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.btn-accent:hover {
+  background-color: #D97706;
+}
+
+.btn-danger {
+  display: inline-block;
+  text-align: center;
+  background-color: transparent;
+  color: #EF4444;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-danger:hover {
+  background-color: #EF4444;
+  color: #ffffff;
+}
+
 .movie-details-wrapper {
   padding-block: 20px;
   min-height: 60vh;
@@ -1816,6 +1884,36 @@ main.container p {
 
 .file-input-hidden {
   display: none;
+}
+
+.profile-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.profile-visibility-badge {
+  display: inline-block;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+
+.profile-visibility-badge.is-mutual {
+  color: #F59E0B;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.settings-hint {
+  font-size: 12px;
+  color: #94A3B8;
+  opacity: 0.85;
 }
 
 .seasons-section {

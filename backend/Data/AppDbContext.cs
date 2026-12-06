@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     public DbSet<MediaItem> MediaItems { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<UserMediaItem> UserMediaItems { get; set; }
+    public DbSet<Friendship> Friendships { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,6 +20,8 @@ public class AppDbContext : DbContext
         {
             entity.Property(u => u.Email).UseCollation("NOCASE");
             entity.Property(u => u.Username).UseCollation("NOCASE");
+            entity.Property(u => u.RankingVisibility)
+                .HasDefaultValue(RankingVisibility.FriendsOnly);
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();
@@ -34,6 +37,22 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<UserMediaItem>(entity =>
         {
             entity.HasIndex(u => new { u.UserId, u.MediaItemId })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<Friendship>(entity =>
+        {
+            entity.HasOne(f => f.Requester)
+                .WithMany()
+                .HasForeignKey(f => f.RequesterId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(f => f.Addressee)
+                .WithMany()
+                .HasForeignKey(f => f.AddresseeId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(f => new { f.RequesterId, f.AddresseeId })
                 .IsUnique();
         });
     }

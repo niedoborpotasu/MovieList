@@ -10,5 +10,6 @@ public class User
     public string? Bio { get; set; }
     public string? AvatarUrl { get; set; }
     public string? BannerUrl { get; set; }
+    public RankingVisibility RankingVisibility { get; set; } = RankingVisibility.FriendsOnly;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
