@@ -1,6 +1,5 @@
 namespace backend.Controllers;
 
-using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -217,33 +216,31 @@ public class RankingController : ControllerBase
                     if (parsedMediaType == MediaType.Series)
                     {
                         var show = await _tmdbService.GetTvShowDetailsAsync(tmdbId);
-                        if (show != null)
+                        if (show == null)
                         {
-                            resolvedTitle = show.Name;
-                            resolvedPoster = !string.IsNullOrWhiteSpace(show.PosterPath)
-                                ? $"https://image.tmdb.org/t/p/w500{show.PosterPath}"
-                                : null;
-                            resolvedYear = ParseYear(show.FirstAirDate);
+                            return BadRequest("Title not found on TMDB.");
                         }
+                        resolvedTitle = show.Name;
+                        resolvedPoster = !string.IsNullOrWhiteSpace(show.PosterPath)
+                            ? $"https://image.tmdb.org/t/p/w500{show.PosterPath}"
+                            : null;
+                        resolvedYear = ParseYear(show.FirstAirDate);
                     }
                     else
                     {
                         var movie = await _tmdbService.GetMovieDetailsAsync(tmdbId);
-                        if (movie != null)
+                        if (movie == null)
                         {
-                            resolvedTitle = movie.Title;
-                            resolvedPoster = !string.IsNullOrWhiteSpace(movie.PosterPath)
-                                ? $"https://image.tmdb.org/t/p/w500{movie.PosterPath}"
-                                : null;
-                            resolvedYear = ParseYear(movie.ReleaseDate);
+                            return BadRequest("Title not found on TMDB.");
                         }
+                        resolvedTitle = movie.Title;
+                        resolvedPoster = !string.IsNullOrWhiteSpace(movie.PosterPath)
+                            ? $"https://image.tmdb.org/t/p/w500{movie.PosterPath}"
+                            : null;
+                        resolvedYear = ParseYear(movie.ReleaseDate);
                     }
                 }
-                catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-                {
-                    return BadRequest("Title not found on TMDB.");
-                }
-                catch (HttpRequestException)
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
                 {
                     if (string.IsNullOrWhiteSpace(dto.Title))
                     {

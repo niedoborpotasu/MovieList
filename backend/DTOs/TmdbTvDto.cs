@@ -37,6 +37,9 @@ public class TmdbTvDto
     [JsonPropertyName("genre_ids")]
     public List<int> GenreIds { get; set; } = new();
 
+    [JsonPropertyName("original_language")]
+    public string? OriginalLanguage { get; set; }
+
     public string Title => Name;
     public string ReleaseDate => FirstAirDate;
 }

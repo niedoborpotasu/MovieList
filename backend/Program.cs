@@ -28,7 +28,11 @@ if (!string.IsNullOrWhiteSpace(sqliteConnectionBuilder.DataSource)
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(sqliteConnectionBuilder.ToString()));
 builder.Services.Configure<TmdbConfig>(builder.Configuration.GetSection("Tmdb"));
-builder.Services.AddHttpClient<TmdbService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<TmdbService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.AddScoped<PhotoService>();

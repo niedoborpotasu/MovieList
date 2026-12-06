@@ -46,6 +46,9 @@ public class TmdbTvDetailsDto
     [JsonPropertyName("genres")]
     public List<TmdbGenreDto> Genres { get; set; } = new();
 
+    [JsonPropertyName("created_by")]
+    public List<TmdbCreatorDto> CreatedBy { get; set; } = new();
+
     [JsonPropertyName("credits")]
     public TmdbCreditsDto? Credits { get; set; }
 

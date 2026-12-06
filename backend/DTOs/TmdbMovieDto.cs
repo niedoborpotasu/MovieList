@@ -23,4 +23,6 @@ public class TmdbMovieDto
     public double Popularity { get; set; }
     [JsonPropertyName("genre_ids")]
     public List<int> GenreIds { get; set; } = new List<int>();
+    [JsonPropertyName("original_language")]
+    public string? OriginalLanguage { get; set; }
 }

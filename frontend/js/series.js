@@ -155,11 +155,13 @@ async function fetchSeries(isAppend = false) {
         if (!response.ok) {
             throw new Error('API error');
         }
-        const seriesList = await response.json();
+        const data = await response.json();
+        const seriesList = Array.isArray(data) ? data : (data.results || []);
+        const totalPages = Array.isArray(data) ? (seriesList.length === 20 ? currentPage + 1 : currentPage) : (data.totalPages || 1);
         renderBrowseSeries(seriesList, isAppend);
 
         if (loadMoreBtn) {
-            loadMoreBtn.classList.toggle('is-hidden', !(seriesList && seriesList.length === 20));
+            loadMoreBtn.classList.toggle('is-hidden', currentPage >= totalPages);
         }
     } catch {
         if (!isAppend) {

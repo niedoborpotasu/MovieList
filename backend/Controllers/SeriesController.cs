@@ -1,8 +1,8 @@
-namespace backend.Controllers;
-
-using Microsoft.AspNetCore.Mvc;
-using backend.Services;
 using backend.DTOs;
+using backend.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace backend.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -18,36 +18,64 @@ public class SeriesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetSeries([FromQuery] SeriesFilterDto filter)
     {
-        var series = await _tmdbService.GetTvShowsAsync(filter);
-        return Ok(series);
+        try
+        {
+            var series = await _tmdbService.GetTvShowsAsync(filter);
+            return Ok(series);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return StatusCode(502, "Failed to fetch series from TMDB.");
+        }
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetSeriesById(int id)
     {
-        var show = await _tmdbService.GetTvShowDetailsAsync(id);
-        if (show == null)
+        try
         {
-            return NotFound();
+            var show = await _tmdbService.GetTvShowDetailsAsync(id);
+            if (show == null)
+            {
+                return NotFound("Series not found.");
+            }
+            return Ok(show);
         }
-        return Ok(show);
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return StatusCode(502, "Failed to fetch series details from TMDB.");
+        }
     }
 
     [HttpGet("{id}/season/{seasonNumber}")]
     public async Task<IActionResult> GetSeasonDetails(int id, int seasonNumber)
     {
-        var season = await _tmdbService.GetSeasonDetailsAsync(id, seasonNumber);
-        if (season == null)
+        try
         {
-            return NotFound();
+            var season = await _tmdbService.GetSeasonDetailsAsync(id, seasonNumber);
+            if (season == null)
+            {
+                return NotFound("Season not found.");
+            }
+            return Ok(season);
         }
-        return Ok(season);
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return StatusCode(502, "Failed to fetch season details from TMDB.");
+        }
     }
 
     [HttpGet("genres")]
     public async Task<IActionResult> GetGenres()
     {
-        var genres = await _tmdbService.GetTvGenresAsync();
-        return Ok(genres);
+        try
+        {
+            var genres = await _tmdbService.GetTvGenresAsync();
+            return Ok(genres);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return StatusCode(502, "Failed to fetch series genres from TMDB.");
+        }
     }
 }

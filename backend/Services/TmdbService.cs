@@ -1,38 +1,113 @@
-namespace backend.Services;
-using backend.Config;
-using Microsoft.Extensions.Options;
+using System.Net;
 using System.Net.Http.Headers;
-using backend.DTOs;
 using System.Net.Http.Json;
+using backend.Config;
+using backend.DTOs;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+
+namespace backend.Services;
 
 public class TmdbService
 {
+    private const string MovieGenresCacheKey = "tmdb_movie_genres";
+    private const string TvGenresCacheKey = "tmdb_tv_genres";
+    private static readonly TimeSpan GenresCacheDuration = TimeSpan.FromHours(12);
+
+    private static readonly HashSet<string> AllowedMovieSortBy = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "popularity.desc", "popularity.asc",
+        "vote_count.desc", "vote_count.asc",
+        "vote_average.desc", "vote_average.asc",
+        "primary_release_date.desc", "primary_release_date.asc"
+    };
+
+    private static readonly HashSet<string> AllowedTvSortBy = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "popularity.desc", "popularity.asc",
+        "vote_count.desc", "vote_count.asc",
+        "vote_average.desc", "vote_average.asc",
+        "first_air_date.desc", "first_air_date.asc"
+    };
+
     private readonly HttpClient _httpClient;
     private readonly TmdbConfig _config;
+    private readonly IMemoryCache _cache;
 
-    public TmdbService(HttpClient httpClient, IOptions<TmdbConfig> config)
+    public TmdbService(HttpClient httpClient, IOptions<TmdbConfig> config, IMemoryCache cache)
     {
         _httpClient = httpClient;
         _config = config.Value;
+        _cache = cache;
         _httpClient.BaseAddress = new Uri(_config.BaseUrl);
-        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-        _config.BearerToken);
+        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _config.BearerToken);
     }
 
-    async public Task<List<TmdbMovieDto>> GetPopularMoviesAsync()
+    private static string SanitizeSortBy(string? sortBy, HashSet<string> allowed, string fallback = "vote_count.desc")
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbResponseDto>("movie/popular");
+        if (string.IsNullOrWhiteSpace(sortBy))
+        {
+            return fallback;
+        }
+
+        var trimmed = sortBy.Trim().ToLowerInvariant();
+        return allowed.Contains(trimmed) ? trimmed : fallback;
+    }
+
+    private static string? SanitizeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            return null;
+        }
+
+        var normalized = language.Trim().ToLowerInvariant();
+        return normalized.Length == 2
+            && char.IsAsciiLetterLower(normalized[0])
+            && char.IsAsciiLetterLower(normalized[1])
+            ? normalized
+            : null;
+    }
+
+    private static int? ParseYear(string? dateString)
+    {
+        if (string.IsNullOrWhiteSpace(dateString) || dateString.Length < 4)
+        {
+            return null;
+        }
+
+        return int.TryParse(dateString[..4], out var year) ? year : null;
+    }
+
+    private async Task<T?> GetJsonOrNullAsync<T>(string url)
+    {
+        using var response = await _httpClient.GetAsync(url);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return default;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>();
+    }
+
+    public async Task<List<TmdbMovieDto>> GetPopularMoviesAsync()
+    {
+        var response = await GetJsonOrNullAsync<TmdbResponseDto>("movie/popular");
         return response?.Results ?? new List<TmdbMovieDto>();
     }
 
-    public async Task<List<TmdbMovieDto>> GetMoviesAsync(MovieFilterDto filter)
+    public async Task<PagedResultDto<TmdbMovieDto>> GetMoviesAsync(MovieFilterDto filter)
     {
-        var page = filter.Page ?? 1;
+        var page = Math.Clamp(filter.Page ?? 1, 1, 500);
+        var sortBy = SanitizeSortBy(filter.SortBy, AllowedMovieSortBy);
+        var originalLanguage = SanitizeLanguage(filter.OriginalLanguage);
+        var isSearch = !string.IsNullOrWhiteSpace(filter.Query);
         string url;
-    
-        if (!string.IsNullOrWhiteSpace(filter.Query))
+
+        if (isSearch)
         {
-            url = $"search/movie?query={Uri.EscapeDataString(filter.Query)}&page={page}";
+            url = $"search/movie?query={Uri.EscapeDataString(filter.Query!.Trim())}&page={page}";
             if (filter.YearFrom.HasValue && filter.YearTo.HasValue && filter.YearFrom == filter.YearTo)
             {
                 url += $"&primary_release_year={filter.YearFrom.Value}";
@@ -44,14 +119,13 @@ public class TmdbService
         }
         else
         {
-            var sortBy = string.IsNullOrWhiteSpace(filter.SortBy) ? "vote_count.desc" : filter.SortBy;
             url = $"discover/movie?page={page}&sort_by={sortBy}";
-    
+
             if (filter.YearFrom.HasValue)
             {
                 url += $"&primary_release_date.gte={filter.YearFrom.Value}-01-01";
             }
-    
+
             if (filter.YearTo.HasValue)
             {
                 url += $"&primary_release_date.lte={filter.YearTo.Value}-12-31";
@@ -61,40 +135,104 @@ public class TmdbService
             {
                 url += $"&primary_release_year={movieYear}";
             }
-    
+
             if (filter.GenreId.HasValue)
             {
                 url += $"&with_genres={filter.GenreId.Value}";
             }
 
-            if (!string.IsNullOrWhiteSpace(filter.OriginalLanguage))
+            if (originalLanguage != null)
             {
-                url += $"&with_original_language={filter.OriginalLanguage}";
+                url += $"&with_original_language={originalLanguage}";
             }
 
-            if (filter.MinVotes.HasValue)
+            if (filter.MinVotes.HasValue && filter.MinVotes.Value > 0)
             {
                 url += $"&vote_count.gte={filter.MinVotes.Value}";
             }
         }
-        var response = await _httpClient.GetFromJsonAsync<TmdbResponseDto>(url);
-        return response?.Results ?? new List<TmdbMovieDto>();
+
+        var response = await GetJsonOrNullAsync<TmdbResponseDto>(url);
+        var results = response?.Results ?? new List<TmdbMovieDto>();
+
+        if (isSearch)
+        {
+            results = ApplyMovieSearchFilters(results, filter, originalLanguage, sortBy);
+        }
+
+        return new PagedResultDto<TmdbMovieDto>
+        {
+            Page = response?.Page ?? page,
+            TotalPages = Math.Min(response?.TotalPages ?? 1, 500),
+            TotalResults = response?.TotalResults ?? results.Count,
+            Results = results
+        };
+    }
+
+    private static List<TmdbMovieDto> ApplyMovieSearchFilters(
+        List<TmdbMovieDto> items,
+        MovieFilterDto filter,
+        string? originalLanguage,
+        string sortBy)
+    {
+        IEnumerable<TmdbMovieDto> query = items;
+
+        if (filter.GenreId.HasValue)
+        {
+            query = query.Where(m => m.GenreIds.Contains(filter.GenreId.Value));
+        }
+
+        if (originalLanguage != null)
+        {
+            query = query.Where(m => string.Equals(m.OriginalLanguage, originalLanguage, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (filter.YearFrom.HasValue)
+        {
+            query = query.Where(m => ParseYear(m.ReleaseDate) is int y && y >= filter.YearFrom.Value);
+        }
+
+        if (filter.YearTo.HasValue)
+        {
+            query = query.Where(m => ParseYear(m.ReleaseDate) is int y && y <= filter.YearTo.Value);
+        }
+
+        query = sortBy switch
+        {
+            "popularity.desc" => query.OrderByDescending(m => m.Popularity),
+            "popularity.asc" => query.OrderBy(m => m.Popularity),
+            "vote_count.asc" => query.OrderBy(m => m.VoteCount),
+            "vote_average.desc" => query.OrderByDescending(m => m.VoteAverage).ThenByDescending(m => m.VoteCount),
+            "vote_average.asc" => query.OrderBy(m => m.VoteAverage),
+            "primary_release_date.desc" => query.OrderByDescending(m => m.ReleaseDate),
+            "primary_release_date.asc" => query.OrderBy(m => m.ReleaseDate),
+            _ => query.OrderByDescending(m => m.VoteCount)
+        };
+
+        return query.ToList();
     }
 
     public async Task<TmdbMovieDetailsDto?> GetMovieDetailsAsync(int movieId)
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbMovieDetailsDto>($"movie/{movieId}?append_to_response=credits");
-        return response;
+        if (movieId <= 0)
+        {
+            return null;
+        }
+
+        return await GetJsonOrNullAsync<TmdbMovieDetailsDto>($"movie/{movieId}?append_to_response=credits");
     }
 
-    public async Task<List<TmdbTvDto>> GetTvShowsAsync(SeriesFilterDto filter)
+    public async Task<PagedResultDto<TmdbTvDto>> GetTvShowsAsync(SeriesFilterDto filter)
     {
-        var page = filter.Page ?? 1;
+        var page = Math.Clamp(filter.Page ?? 1, 1, 500);
+        var sortBy = SanitizeSortBy(filter.SortBy, AllowedTvSortBy);
+        var originalLanguage = SanitizeLanguage(filter.OriginalLanguage);
+        var isSearch = !string.IsNullOrWhiteSpace(filter.Query);
         string url;
 
-        if (!string.IsNullOrWhiteSpace(filter.Query))
+        if (isSearch)
         {
-            url = $"search/tv?query={Uri.EscapeDataString(filter.Query)}&page={page}";
+            url = $"search/tv?query={Uri.EscapeDataString(filter.Query!.Trim())}&page={page}";
             if (filter.YearFrom.HasValue && filter.YearTo.HasValue && filter.YearFrom == filter.YearTo)
             {
                 url += $"&first_air_date_year={filter.YearFrom.Value}";
@@ -106,7 +244,6 @@ public class TmdbService
         }
         else
         {
-            var sortBy = string.IsNullOrWhiteSpace(filter.SortBy) ? "vote_count.desc" : filter.SortBy;
             url = $"discover/tv?page={page}&sort_by={sortBy}";
 
             if (filter.YearFrom.HasValue)
@@ -129,57 +266,135 @@ public class TmdbService
                 url += $"&with_genres={filter.GenreId.Value}";
             }
 
-            if (!string.IsNullOrWhiteSpace(filter.OriginalLanguage))
+            if (originalLanguage != null)
             {
-                url += $"&with_original_language={filter.OriginalLanguage}";
+                url += $"&with_original_language={originalLanguage}";
             }
 
-            if (filter.MinVotes.HasValue)
+            if (filter.MinVotes.HasValue && filter.MinVotes.Value > 0)
             {
                 url += $"&vote_count.gte={filter.MinVotes.Value}";
             }
         }
-        var response = await _httpClient.GetFromJsonAsync<TmdbTvResponseDto>(url);
-        return response?.Results ?? new List<TmdbTvDto>();
+
+        var response = await GetJsonOrNullAsync<TmdbTvResponseDto>(url);
+        var results = response?.Results ?? new List<TmdbTvDto>();
+
+        if (isSearch)
+        {
+            results = ApplyTvSearchFilters(results, filter, originalLanguage, sortBy);
+        }
+
+        return new PagedResultDto<TmdbTvDto>
+        {
+            Page = response?.Page ?? page,
+            TotalPages = Math.Min(response?.TotalPages ?? 1, 500),
+            TotalResults = response?.TotalResults ?? results.Count,
+            Results = results
+        };
+    }
+
+    private static List<TmdbTvDto> ApplyTvSearchFilters(
+        List<TmdbTvDto> items,
+        SeriesFilterDto filter,
+        string? originalLanguage,
+        string sortBy)
+    {
+        IEnumerable<TmdbTvDto> query = items;
+
+        if (filter.GenreId.HasValue)
+        {
+            query = query.Where(s => s.GenreIds.Contains(filter.GenreId.Value));
+        }
+
+        if (originalLanguage != null)
+        {
+            query = query.Where(s => string.Equals(s.OriginalLanguage, originalLanguage, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (filter.YearFrom.HasValue)
+        {
+            query = query.Where(s => ParseYear(s.FirstAirDate) is int y && y >= filter.YearFrom.Value);
+        }
+
+        if (filter.YearTo.HasValue)
+        {
+            query = query.Where(s => ParseYear(s.FirstAirDate) is int y && y <= filter.YearTo.Value);
+        }
+
+        query = sortBy switch
+        {
+            "popularity.desc" => query.OrderByDescending(s => s.Popularity),
+            "popularity.asc" => query.OrderBy(s => s.Popularity),
+            "vote_count.asc" => query.OrderBy(s => s.VoteCount),
+            "vote_average.desc" => query.OrderByDescending(s => s.VoteAverage).ThenByDescending(s => s.VoteCount),
+            "vote_average.asc" => query.OrderBy(s => s.VoteAverage),
+            "first_air_date.desc" => query.OrderByDescending(s => s.FirstAirDate),
+            "first_air_date.asc" => query.OrderBy(s => s.FirstAirDate),
+            _ => query.OrderByDescending(s => s.VoteCount)
+        };
+
+        return query.ToList();
     }
 
     public async Task<TmdbTvDetailsDto?> GetTvShowDetailsAsync(int tvId)
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbTvDetailsDto>($"tv/{tvId}?append_to_response=credits");
-        return response;
+        if (tvId <= 0)
+        {
+            return null;
+        }
+
+        return await GetJsonOrNullAsync<TmdbTvDetailsDto>($"tv/{tvId}?append_to_response=credits");
     }
 
     public async Task<TmdbSeasonDetailsDto?> GetSeasonDetailsAsync(int tvId, int seasonNumber)
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbSeasonDetailsDto>($"tv/{tvId}/season/{seasonNumber}");
-        return response;
+        if (tvId <= 0 || seasonNumber < 0)
+        {
+            return null;
+        }
+
+        return await GetJsonOrNullAsync<TmdbSeasonDetailsDto>($"tv/{tvId}/season/{seasonNumber}");
     }
 
     public async Task<List<GenreDto>> GetMovieGenresAsync()
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbGenreResponseDto>("genre/movie/list");
-        var list = new List<GenreDto>();
-        if (response?.Genres != null)
+        if (_cache.TryGetValue(MovieGenresCacheKey, out List<GenreDto>? cached) && cached != null)
         {
-            foreach (var g in response.Genres)
-            {
-                list.Add(new GenreDto { Id = g.Id.ToString(), Name = g.Name });
-                if (g.Name.Equals("Animation", StringComparison.OrdinalIgnoreCase))
-                {
-                    list.Add(new GenreDto { Id = "anime", Name = "Anime" });
-                }
-            }
+            return cached;
         }
-        if (list.All(x => x.Id != "anime"))
+
+        var response = await GetJsonOrNullAsync<TmdbGenreResponseDto>("genre/movie/list");
+        var list = BuildGenreList(response);
+
+        if (list.Count > 1)
         {
-            list.Insert(0, new GenreDto { Id = "anime", Name = "Anime" });
+            _cache.Set(MovieGenresCacheKey, list, GenresCacheDuration);
         }
+
         return list;
     }
 
     public async Task<List<GenreDto>> GetTvGenresAsync()
     {
-        var response = await _httpClient.GetFromJsonAsync<TmdbGenreResponseDto>("genre/tv/list");
+        if (_cache.TryGetValue(TvGenresCacheKey, out List<GenreDto>? cached) && cached != null)
+        {
+            return cached;
+        }
+
+        var response = await GetJsonOrNullAsync<TmdbGenreResponseDto>("genre/tv/list");
+        var list = BuildGenreList(response);
+
+        if (list.Count > 1)
+        {
+            _cache.Set(TvGenresCacheKey, list, GenresCacheDuration);
+        }
+
+        return list;
+    }
+
+    private static List<GenreDto> BuildGenreList(TmdbGenreResponseDto? response)
+    {
         var list = new List<GenreDto>();
         if (response?.Genres != null)
         {
@@ -192,10 +407,12 @@ public class TmdbService
                 }
             }
         }
+
         if (list.All(x => x.Id != "anime"))
         {
             list.Insert(0, new GenreDto { Id = "anime", Name = "Anime" });
         }
+
         return list;
     }
 }

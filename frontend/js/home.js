@@ -139,9 +139,11 @@ async function loadHomeMovies(filterType, isAppend = false) {
         if (!response.ok) {
             throw new Error('API error');
         }
-        const movies = await response.json();
+        const data = await response.json();
+        const movies = Array.isArray(data) ? data : (data.results || []);
+        const totalPages = Array.isArray(data) ? (movies.length === 20 ? homePage + 1 : homePage) : (data.totalPages || 1);
 
-        const cardElements = (movies || []).map(createHomeMovieCard);
+        const cardElements = movies.map(createHomeMovieCard);
 
         if (isAppend) {
             grid.append(...cardElements);
@@ -150,7 +152,7 @@ async function loadHomeMovies(filterType, isAppend = false) {
         }
 
         if (loadMoreBtn) {
-            loadMoreBtn.classList.toggle('is-hidden', !(movies && movies.length === 20));
+            loadMoreBtn.classList.toggle('is-hidden', homePage >= totalPages);
         }
     } catch {
         if (!isAppend) {
