@@ -1,6 +1,7 @@
 const SERIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.series) || 'http://localhost:5131/api/series';
 
 let currentPage = 1;
+let seriesAbortController = null;
 
 function setGridStatus(container, text) {
     container.replaceChildren();
@@ -150,8 +151,15 @@ async function fetchSeries(isAppend = false) {
         params.append('minVotes', 500);
     }
 
+    if (seriesAbortController) {
+        seriesAbortController.abort();
+    }
+    seriesAbortController = new AbortController();
+
     try {
-        const response = await fetch(`${SERIES_API_URL}?${params.toString()}`);
+        const response = await fetch(`${SERIES_API_URL}?${params.toString()}`, {
+            signal: seriesAbortController.signal
+        });
         if (!response.ok) {
             throw new Error('API error');
         }
@@ -163,9 +171,10 @@ async function fetchSeries(isAppend = false) {
         if (loadMoreBtn) {
             loadMoreBtn.classList.toggle('is-hidden', currentPage >= totalPages);
         }
-    } catch {
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
         if (!isAppend) {
-            setGridStatus(container, 'Error loading series. Make sure backend is running on http://localhost:5131.');
+            setGridStatus(container, 'Unable to load series right now. Please try again in a moment.');
         }
         if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }

@@ -129,7 +129,7 @@ function initAuthForms() {
                     window.location.href = 'user.html';
                 }, 1000);
             } catch {
-                showMessage('Could not connect to backend server on http://localhost:5131.', true);
+                showMessage('Unable to connect to the server. Please try again in a moment.', true);
             }
         });
     }
@@ -179,7 +179,7 @@ function initAuthForms() {
                     window.location.href = 'index.html';
                 }, 800);
             } catch {
-                showMessage('Could not connect to backend server on http://localhost:5131.', true);
+                showMessage('Unable to connect to the server. Please try again in a moment.', true);
             }
         });
     }

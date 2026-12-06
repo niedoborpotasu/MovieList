@@ -1,6 +1,9 @@
 const RANKING_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.ranking) || 'http://localhost:5131/api/ranking';
 const MAX_REVIEW_LENGTH = 200;
-let currentEditingCard = null;
+
+let rankingItems = [];
+let currentEditingItemId = null;
+let lastFocusedElement = null;
 
 function updateReviewCounter() {
     const input = document.getElementById('modalReviewInput');
@@ -9,90 +12,24 @@ function updateReviewCounter() {
     counter.textContent = `${input.value.length} / ${MAX_REVIEW_LENGTH}`;
 }
 
+function showModalError(message) {
+    const errEl = document.getElementById('modalErrorMsg');
+    if (!errEl) return;
+    if (message) {
+        errEl.textContent = message;
+        errEl.classList.remove('is-hidden');
+    } else {
+        errEl.textContent = '';
+        errEl.classList.add('is-hidden');
+    }
+}
+
 function showGridMessage(grid, text) {
     grid.replaceChildren();
     const p = document.createElement('p');
     p.className = 'ranking-message';
     p.textContent = text;
     grid.appendChild(p);
-}
-
-function applyRankingFilters() {
-    const checkboxes = document.querySelectorAll('.status-filters input[name="status"]');
-    const checkedValues = [];
-
-    for (const cb of checkboxes) {
-        const label = cb.parentElement;
-        if (cb.checked) {
-            checkedValues.push(cb.value.toLowerCase());
-            if (label) {
-                label.classList.add('active');
-            }
-        } else {
-            if (label) {
-                label.classList.remove('active');
-            }
-        }
-    }
-
-    const searchInput = document.getElementById('rankingSearch');
-    const searchVal = searchInput ? searchInput.value.toLowerCase().trim() : '';
-
-    const ratingSelect = document.getElementById('rankingRatingFilter');
-    const ratingVal = ratingSelect && ratingSelect.value ? parseInt(ratingSelect.value, 10) : null;
-
-    const sortSelect = document.getElementById('rankingSort');
-    const sortVal = sortSelect ? sortSelect.value : '';
-
-    const typeSelect = document.getElementById('rankingTypeFilter');
-    const typeVal = typeSelect ? typeSelect.value.toLowerCase().trim() : '';
-
-    const grid = document.querySelector('.user-movies-grid');
-    const cards = Array.from(document.querySelectorAll('.user-movies-grid .user-movie-card'));
-
-    for (const card of cards) {
-        const tag = card.querySelector('.movie-status-tag');
-        const cardStatus = tag ? tag.textContent.toLowerCase().trim() : '';
-
-        const titleEl = card.querySelector('h3');
-        const title = titleEl ? titleEl.textContent.toLowerCase().trim() : '';
-
-        const ratingEl = card.querySelector('.movie-rating-badge strong');
-        const ratingNum = ratingEl ? parseFloat(ratingEl.textContent.split('/')[0].trim()) : 0;
-
-        const cardType = (card.dataset.mediaType || 'movie').toLowerCase().trim();
-
-        const normalizedStatus = cardStatus.replace(/\s+/g, '-');
-        const statusMatches = checkedValues.length === 0 || checkedValues.includes(cardStatus) || checkedValues.includes(normalizedStatus);
-        const searchMatches = !searchVal || title.includes(searchVal);
-        const ratingMatches = ratingVal === null || (ratingVal === 10 ? ratingNum >= 10 : ratingNum >= ratingVal);
-        const typeMatches = !typeVal || cardType === typeVal;
-
-        const isVisible = statusMatches && searchMatches && ratingMatches && typeMatches;
-        card.classList.toggle('is-hidden', !isVisible);
-    }
-
-    if (sortVal && grid) {
-        cards.sort((a, b) => {
-            const ratingTextA = a.querySelector('.movie-rating-badge strong') ? a.querySelector('.movie-rating-badge strong').textContent : '0';
-            const ratingTextB = b.querySelector('.movie-rating-badge strong') ? b.querySelector('.movie-rating-badge strong').textContent : '0';
-            const numA = parseFloat(ratingTextA.split('/')[0].trim()) || 0;
-            const numB = parseFloat(ratingTextB.split('/')[0].trim()) || 0;
-
-            const titleA = a.querySelector('h3') ? a.querySelector('h3').textContent.toLowerCase().trim() : '';
-            const titleB = b.querySelector('h3') ? b.querySelector('h3').textContent.toLowerCase().trim() : '';
-
-            if (sortVal === 'rating-desc') return numB - numA;
-            if (sortVal === 'rating-asc') return numA - numB;
-            if (sortVal === 'title-asc') return titleA.localeCompare(titleB);
-            if (sortVal === 'title-desc') return titleB.localeCompare(titleA);
-            return 0;
-        });
-
-        for (const card of cards) {
-            grid.appendChild(card);
-        }
-    }
 }
 
 function getDetailsUrl(item) {
@@ -129,110 +66,128 @@ function createUserMovieCard(item) {
     const template = document.getElementById('userMovieCardTemplate');
     const mediaType = item.mediaType || 'Movie';
 
-    if (template) {
-        const card = template.content.firstElementChild.cloneNode(true);
-        card.dataset.rankingId = item.id;
-        card.dataset.mediaType = mediaType;
-        card.dataset.review = item.review || '';
-        if (item.mediaItemId) {
-            card.dataset.mediaId = item.mediaItemId;
-        }
-
-        const img = card.querySelector('.user-movie-poster-img');
-        const placeholder = card.querySelector('.user-movie-poster-placeholder');
-        const titleEl = card.querySelector('.user-movie-info h3');
-        const typeBadgeEl = card.querySelector('.movie-type-badge');
-        const statusEl = card.querySelector('.movie-status-tag');
-        const ratingEl = card.querySelector('.movie-rating-badge strong');
-        const reviewEl = card.querySelector('.movie-user-review');
-
-        if (item.poster && img) {
-            img.src = item.poster;
-            img.alt = item.title || 'Title';
-        } else if (img && placeholder) {
-            img.classList.add('is-hidden');
-            placeholder.classList.remove('is-hidden');
-        }
-
-        if (titleEl) titleEl.textContent = item.title || '';
-        if (typeBadgeEl) typeBadgeEl.textContent = mediaType;
-        if (statusEl) statusEl.textContent = item.watchStatus || '';
-        if (ratingEl) ratingEl.textContent = `${ratingDisplay}/10`;
-
-        if (reviewEl) {
-            if (item.review && item.review.trim() !== '') {
-                reviewEl.textContent = `“${item.review}”`;
-                reviewEl.classList.remove('is-hidden');
-            } else {
-                reviewEl.classList.add('is-hidden');
-            }
-        }
-
-        attachCardNavigation(card, titleEl, item);
-        return card;
-    }
-
-    const card = document.createElement('div');
-    card.className = 'user-movie-card';
+    const card = template.content.firstElementChild.cloneNode(true);
     card.dataset.rankingId = item.id;
     card.dataset.mediaType = mediaType;
     card.dataset.review = item.review || '';
-    if (item.mediaItemId) card.dataset.mediaId = item.mediaItemId;
+    if (item.mediaItemId) {
+        card.dataset.mediaId = item.mediaItemId;
+    }
 
-    const posterDiv = document.createElement('div');
-    posterDiv.className = 'user-movie-poster';
-    if (item.poster) {
-        const img = document.createElement('img');
+    const img = card.querySelector('.user-movie-poster-img');
+    const placeholder = card.querySelector('.user-movie-poster-placeholder');
+    const titleEl = card.querySelector('.user-movie-info h3');
+    const typeBadgeEl = card.querySelector('.movie-type-badge');
+    const statusEl = card.querySelector('.movie-status-tag');
+    const ratingEl = card.querySelector('.movie-rating-badge strong');
+    const reviewEl = card.querySelector('.movie-user-review');
+    const editBtn = card.querySelector('.edit-movie-btn');
+
+    if (item.poster && img) {
         img.src = item.poster;
-        img.alt = item.title || '';
-        posterDiv.appendChild(img);
-    } else {
-        posterDiv.textContent = 'Poster';
+        img.alt = item.title || 'Title';
+    } else if (img && placeholder) {
+        img.classList.add('is-hidden');
+        placeholder.classList.remove('is-hidden');
     }
 
-    const infoDiv = document.createElement('div');
-    infoDiv.className = 'user-movie-info';
+    if (titleEl) titleEl.textContent = item.title || '';
+    if (typeBadgeEl) typeBadgeEl.textContent = mediaType;
+    if (statusEl) statusEl.textContent = item.watchStatus || '';
+    if (ratingEl) ratingEl.textContent = `${ratingDisplay}/10`;
 
-    const h3 = document.createElement('h3');
-    h3.textContent = item.title || '';
-
-    const metaTags = document.createElement('div');
-    metaTags.className = 'movie-meta-tags';
-
-    const typeBadge = document.createElement('span');
-    typeBadge.className = 'movie-type-badge';
-    typeBadge.textContent = mediaType;
-
-    const statusP = document.createElement('span');
-    statusP.className = 'movie-status-tag';
-    statusP.textContent = item.watchStatus || '';
-
-    metaTags.append(typeBadge, statusP);
-
-    const ratingBadge = document.createElement('div');
-    ratingBadge.className = 'movie-rating-badge';
-    ratingBadge.textContent = 'Rating: ';
-    const strong = document.createElement('strong');
-    strong.textContent = `${ratingDisplay}/10`;
-    ratingBadge.appendChild(strong);
-
-    infoDiv.append(h3, metaTags, ratingBadge);
-
-    if (item.review && item.review.trim() !== '') {
-        const reviewP = document.createElement('p');
-        reviewP.className = 'movie-user-review';
-        reviewP.textContent = `“${item.review}”`;
-        infoDiv.appendChild(reviewP);
+    if (reviewEl) {
+        if (item.review && item.review.trim() !== '') {
+            reviewEl.textContent = `“${item.review}”`;
+            reviewEl.classList.remove('is-hidden');
+        } else {
+            reviewEl.classList.add('is-hidden');
+        }
     }
 
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'edit-movie-btn';
-    editBtn.textContent = 'Edit';
+    if (editBtn) {
+        editBtn.addEventListener('click', () => openEditModal(item.id));
+    }
 
-    card.append(posterDiv, infoDiv, editBtn);
-    attachCardNavigation(card, h3, item);
+    attachCardNavigation(card, titleEl, item);
     return card;
+}
+
+function renderFilteredRanking() {
+    const grid = document.querySelector('.user-movies-grid');
+    if (!grid) return;
+
+    const checkboxes = document.querySelectorAll('.status-filters input[name="status"]');
+    const checkedValues = [];
+
+    for (const cb of checkboxes) {
+        const label = cb.parentElement;
+        if (cb.checked) {
+            checkedValues.push(cb.value.toLowerCase());
+            if (label) label.classList.add('active');
+        } else if (label) {
+            label.classList.remove('active');
+        }
+    }
+
+    if (rankingItems.length === 0) {
+        showGridMessage(grid, 'Your ranking is empty. Add movies or series to your ranking!');
+        return;
+    }
+
+    const searchInput = document.getElementById('rankingSearch');
+    const searchVal = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+    const ratingSelect = document.getElementById('rankingRatingFilter');
+    const ratingVal = ratingSelect && ratingSelect.value ? parseInt(ratingSelect.value, 10) : null;
+
+    const sortSelect = document.getElementById('rankingSort');
+    const sortVal = sortSelect ? sortSelect.value : '';
+
+    const typeSelect = document.getElementById('rankingTypeFilter');
+    const typeVal = typeSelect ? typeSelect.value.toLowerCase().trim() : '';
+
+    const filtered = rankingItems.filter((item) => {
+        const statusLower = (item.watchStatus || '').toLowerCase().trim();
+        const normalizedStatus = statusLower.replace(/\s+/g, '-');
+        const statusMatches = checkedValues.length === 0
+            || checkedValues.includes(statusLower)
+            || checkedValues.includes(normalizedStatus);
+
+        const titleLower = (item.title || '').toLowerCase();
+        const searchMatches = !searchVal || titleLower.includes(searchVal);
+
+        const ratingNum = (item.rating !== null && item.rating !== undefined) ? Number(item.rating) : 0;
+        const ratingMatches = ratingVal === null || ratingNum >= ratingVal;
+
+        const itemType = (item.mediaType || 'Movie').toLowerCase().trim();
+        const typeMatches = !typeVal || itemType === typeVal;
+
+        return statusMatches && searchMatches && ratingMatches && typeMatches;
+    });
+
+    if (sortVal) {
+        filtered.sort((a, b) => {
+            const numA = (a.rating !== null && a.rating !== undefined) ? Number(a.rating) : 0;
+            const numB = (b.rating !== null && b.rating !== undefined) ? Number(b.rating) : 0;
+            const titleA = (a.title || '').toLowerCase();
+            const titleB = (b.title || '').toLowerCase();
+
+            if (sortVal === 'rating-desc') return numB - numA;
+            if (sortVal === 'rating-asc') return numA - numB;
+            if (sortVal === 'title-asc') return titleA.localeCompare(titleB);
+            if (sortVal === 'title-desc') return titleB.localeCompare(titleA);
+            return 0;
+        });
+    }
+
+    if (filtered.length === 0) {
+        showGridMessage(grid, 'No titles match your current filters.');
+        return;
+    }
+
+    const cards = filtered.map(createUserMovieCard);
+    grid.replaceChildren(...cards);
 }
 
 async function loadUserRanking() {
@@ -245,7 +200,7 @@ async function loadUserRanking() {
         return;
     }
 
-    showGridMessage(grid, 'Loading ranking from database...');
+    showGridMessage(grid, 'Loading your ranking...');
 
     try {
         const response = await authFetch(RANKING_API_URL);
@@ -254,68 +209,49 @@ async function loadUserRanking() {
         }
 
         const items = await response.json();
-        if (!items || items.length === 0) {
-            showGridMessage(grid, 'Your ranking is empty. Add movies to your ranking!');
-            return;
-        }
-
-        const cardElements = items.map(createUserMovieCard);
-        grid.replaceChildren(...cardElements);
-
-        const editButtons = grid.querySelectorAll('.edit-movie-btn');
-        for (const btn of editButtons) {
-            btn.addEventListener('click', (e) => {
-                const card = e.target.closest('.user-movie-card');
-                if (card) {
-                    openEditModal(card);
-                }
-            });
-        }
-
-        applyRankingFilters();
+        rankingItems = Array.isArray(items) ? items : [];
+        renderFilteredRanking();
     } catch {
-        showGridMessage(grid, 'Could not connect to backend database. Please start backend with dotnet run.');
+        showGridMessage(grid, 'Unable to load your ranking right now. Please try again later.');
     }
 }
 
-function openEditModal(card) {
-    currentEditingCard = card;
+function openEditModal(itemId) {
+    const item = rankingItems.find((x) => x.id === itemId);
+    if (!item) return;
 
-    const titleEl = card.querySelector('h3');
-    const statusEl = card.querySelector('.movie-status-tag');
-    const ratingEl = card.querySelector('.movie-rating-badge strong');
-
-    const title = titleEl ? titleEl.textContent.trim() : 'Title';
-    const currentStatus = statusEl ? statusEl.textContent.trim() : 'Watching';
-    const ratingText = ratingEl ? ratingEl.textContent.trim() : '10/10';
-    const numericRating = ratingText.split('/')[0].trim();
-    const currentReview = card.dataset.review || '';
+    currentEditingItemId = item.id;
+    lastFocusedElement = document.activeElement;
+    showModalError('');
 
     const modal = document.querySelector('.movie-modal');
-    const modalTitle = modal ? modal.querySelector('h3') : null;
-    const modalStatusSelect = modal ? modal.querySelector('#modalStatusSelect, .modal-field select') : null;
-    const modalRatingInput = modal ? modal.querySelector('#modalRatingInput, .modal-input-text') : null;
+    const modalTitle = modal ? modal.querySelector('#modalTitle, h3') : null;
+    const modalStatusSelect = modal ? modal.querySelector('#modalStatusSelect') : null;
+    const modalRatingInput = modal ? modal.querySelector('#modalRatingInput') : null;
     const modalReviewInput = modal ? modal.querySelector('#modalReviewInput') : null;
     const modalBackdrop = document.querySelector('.movie-modal-backdrop');
 
     if (modalTitle) {
-        modalTitle.textContent = `Edit: ${title}`;
+        modalTitle.textContent = `Edit: ${item.title || 'Title'}`;
     }
+
     if (modalRatingInput) {
         modalRatingInput.type = 'number';
         modalRatingInput.step = '0.1';
         modalRatingInput.min = '1';
         modalRatingInput.max = '10';
-        modalRatingInput.value = numericRating === 'N/A' ? '' : numericRating;
+        modalRatingInput.value = (item.rating !== null && item.rating !== undefined) ? item.rating : '';
     }
+
     if (modalReviewInput) {
-        modalReviewInput.value = currentReview.slice(0, MAX_REVIEW_LENGTH);
+        modalReviewInput.value = (item.review || '').slice(0, MAX_REVIEW_LENGTH);
         updateReviewCounter();
     }
 
     if (modalStatusSelect) {
+        const currentStatus = (item.watchStatus || 'Watching').toLowerCase();
         for (const option of modalStatusSelect.options) {
-            if (option.text.toLowerCase() === currentStatus.toLowerCase() || option.value.toLowerCase() === currentStatus.toLowerCase()) {
+            if (option.text.toLowerCase() === currentStatus || option.value.toLowerCase() === currentStatus) {
                 option.selected = true;
                 break;
             }
@@ -324,6 +260,11 @@ function openEditModal(card) {
 
     if (modalBackdrop) {
         modalBackdrop.classList.add('is-open');
+        modalBackdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    if (modalStatusSelect) {
+        modalStatusSelect.focus();
     }
 }
 
@@ -331,82 +272,85 @@ function closeModal() {
     const modalBackdrop = document.querySelector('.movie-modal-backdrop');
     if (modalBackdrop) {
         modalBackdrop.classList.remove('is-open');
+        modalBackdrop.setAttribute('aria-hidden', 'true');
     }
-    currentEditingCard = null;
+    showModalError('');
+    currentEditingItemId = null;
+
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        lastFocusedElement.focus();
+        lastFocusedElement = null;
+    }
+}
+
+function setModalBusy(isBusy) {
+    const saveBtn = document.getElementById('modalSaveBtn');
+    const deleteBtn = document.getElementById('modalDeleteBtn');
+    if (saveBtn) saveBtn.disabled = isBusy;
+    if (deleteBtn) deleteBtn.disabled = isBusy;
 }
 
 async function saveModalChanges() {
-    if (!currentEditingCard) {
+    if (currentEditingItemId === null) {
         closeModal();
         return;
     }
 
-    const rankingId = currentEditingCard.getAttribute('data-ranking-id');
-    const modal = document.querySelector('.movie-modal');
-    const modalStatusSelect = modal ? modal.querySelector('#modalStatusSelect, .modal-field select') : null;
-    const modalRatingInput = modal ? modal.querySelector('#modalRatingInput, .modal-input-text') : null;
-    const modalReviewInput = modal ? modal.querySelector('#modalReviewInput') : null;
+    const modalStatusSelect = document.getElementById('modalStatusSelect');
+    const modalRatingInput = document.getElementById('modalRatingInput');
+    const modalReviewInput = document.getElementById('modalReviewInput');
 
     const newStatus = modalStatusSelect ? modalStatusSelect.value : 'Watching';
     const rawRating = modalRatingInput ? modalRatingInput.value.trim() : '';
     let newRating = null;
+
     if (rawRating !== '') {
         newRating = parseFloat(rawRating);
-        if (isNaN(newRating) || newRating < 1) newRating = 1;
-        if (newRating > 10) newRating = 10;
+        if (isNaN(newRating) || newRating < 1 || newRating > 10) {
+            showModalError('Rating must be between 1 and 10.');
+            return;
+        }
         newRating = Math.round(newRating * 10) / 10;
     }
+
     const newReview = modalReviewInput ? modalReviewInput.value.trim().slice(0, MAX_REVIEW_LENGTH) : '';
 
-    if (rankingId) {
-        try {
-            await authFetch(`${RANKING_API_URL}/${rankingId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    watchStatus: newStatus,
-                    rating: newRating,
-                    review: newReview || null
-                })
-            });
-        } catch {
+    showModalError('');
+    setModalBusy(true);
+
+    try {
+        const response = await authFetch(`${RANKING_API_URL}/${currentEditingItemId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                watchStatus: newStatus,
+                rating: newRating,
+                review: newReview || null
+            })
+        });
+
+        if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(errText || 'Failed to save changes.');
         }
-    }
 
-    currentEditingCard.dataset.review = newReview;
-
-    const statusTag = currentEditingCard.querySelector('.movie-status-tag');
-    if (statusTag) {
-        statusTag.textContent = newStatus;
-    }
-
-    const ratingBadge = currentEditingCard.querySelector('.movie-rating-badge strong');
-    if (ratingBadge) {
-        ratingBadge.textContent = newRating !== null ? `${newRating}/10` : 'N/A/10';
-    }
-
-    const reviewEl = currentEditingCard.querySelector('.movie-user-review');
-    if (reviewEl) {
-        if (newReview) {
-            reviewEl.textContent = `“${newReview}”`;
-            reviewEl.classList.remove('is-hidden');
-        } else {
-            reviewEl.classList.add('is-hidden');
+        const updatedItem = await response.json();
+        const index = rankingItems.findIndex((x) => x.id === currentEditingItemId);
+        if (index !== -1) {
+            rankingItems[index] = updatedItem;
         }
-    }
 
-    closeModal();
-    applyRankingFilters();
+        closeModal();
+        renderFilteredRanking();
+    } catch (err) {
+        showModalError(err.message || 'Could not save changes. Please try again.');
+    } finally {
+        setModalBusy(false);
+    }
 }
 
 async function deleteModalItem() {
-    if (!currentEditingCard) {
-        closeModal();
-        return;
-    }
-
-    const rankingId = currentEditingCard.getAttribute('data-ranking-id');
-    if (!rankingId) {
+    if (currentEditingItemId === null) {
         closeModal();
         return;
     }
@@ -415,20 +359,26 @@ async function deleteModalItem() {
         return;
     }
 
+    showModalError('');
+    setModalBusy(true);
+
     try {
-        await authFetch(`${RANKING_API_URL}/${rankingId}`, {
+        const response = await authFetch(`${RANKING_API_URL}/${currentEditingItemId}`, {
             method: 'DELETE'
         });
-    } catch {
-    }
 
-    currentEditingCard.remove();
-    closeModal();
-    applyRankingFilters();
+        if (!response.ok) {
+            const errText = await response.text();
+            throw new Error(errText || 'Failed to remove title from ranking.');
+        }
 
-    const grid = document.querySelector('.user-movies-grid');
-    if (grid && grid.querySelectorAll('.user-movie-card').length === 0) {
-        showGridMessage(grid, 'Your ranking is empty. Add movies or series to your ranking!');
+        rankingItems = rankingItems.filter((x) => x.id !== currentEditingItemId);
+        closeModal();
+        renderFilteredRanking();
+    } catch (err) {
+        showModalError(err.message || 'Could not delete title. Please try again.');
+    } finally {
+        setModalBusy(false);
     }
 }
 
@@ -437,41 +387,41 @@ function initRankingPage() {
     const statusCheckboxes = document.querySelectorAll('.status-filters input[name="status"]');
 
     for (const cb of statusCheckboxes) {
-        cb.addEventListener('change', applyRankingFilters);
+        cb.addEventListener('change', renderFilteredRanking);
     }
 
     const searchInput = document.getElementById('rankingSearch');
     if (searchInput) {
-        searchInput.addEventListener('input', applyRankingFilters);
+        searchInput.addEventListener('input', renderFilteredRanking);
     }
 
     const typeSelect = document.getElementById('rankingTypeFilter');
     if (typeSelect) {
-        typeSelect.addEventListener('change', applyRankingFilters);
+        typeSelect.addEventListener('change', renderFilteredRanking);
     }
 
     const ratingSelect = document.getElementById('rankingRatingFilter');
     if (ratingSelect) {
-        ratingSelect.addEventListener('change', applyRankingFilters);
+        ratingSelect.addEventListener('change', renderFilteredRanking);
     }
 
     const sortSelect = document.getElementById('rankingSort');
     if (sortSelect) {
-        sortSelect.addEventListener('change', applyRankingFilters);
+        sortSelect.addEventListener('change', renderFilteredRanking);
     }
 
     if (modalBackdrop) {
-        const modalSaveBtn = modalBackdrop.querySelector('#modalSaveBtn, .modal-save-btn');
+        const modalSaveBtn = modalBackdrop.querySelector('#modalSaveBtn');
         if (modalSaveBtn) {
             modalSaveBtn.addEventListener('click', saveModalChanges);
         }
 
-        const modalDeleteBtn = modalBackdrop.querySelector('#modalDeleteBtn, .modal-delete-btn');
+        const modalDeleteBtn = modalBackdrop.querySelector('#modalDeleteBtn');
         if (modalDeleteBtn) {
             modalDeleteBtn.addEventListener('click', deleteModalItem);
         }
 
-        const modalCloseBtn = modalBackdrop.querySelector('#modalCloseBtn, .modal-close-btn');
+        const modalCloseBtn = modalBackdrop.querySelector('#modalCloseBtn');
         if (modalCloseBtn) {
             modalCloseBtn.addEventListener('click', closeModal);
         }
@@ -488,7 +438,7 @@ function initRankingPage() {
         });
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && modalBackdrop.classList.contains('is-open')) {
                 closeModal();
             }
         });

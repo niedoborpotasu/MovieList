@@ -2,6 +2,7 @@ const MOVIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.mo
 
 let homePage = 1;
 let currentHomeFilter = 'today';
+let homeAbortController = null;
 
 function switchFilter(filterType) {
     currentHomeFilter = filterType;
@@ -9,16 +10,7 @@ function switchFilter(filterType) {
 
     const buttons = document.querySelectorAll('.filter-buttons .filter-btn');
     for (const btn of buttons) {
-        const text = btn.textContent.toLowerCase();
-        if (filterType === 'today' && text.includes('today')) {
-            btn.classList.add('active');
-        } else if (filterType === 'year' && text.includes('year')) {
-            btn.classList.add('active');
-        } else if (filterType === 'all' && text.includes('all')) {
-            btn.classList.add('active');
-        } else {
-            btn.classList.remove('active');
-        }
+        btn.classList.toggle('active', btn.dataset.filter === filterType);
     }
     loadHomeMovies(filterType, false);
 }
@@ -134,8 +126,15 @@ async function loadHomeMovies(filterType, isAppend = false) {
         params.append('sortBy', 'vote_count.desc');
     }
 
+    if (homeAbortController) {
+        homeAbortController.abort();
+    }
+    homeAbortController = new AbortController();
+
     try {
-        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`);
+        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`, {
+            signal: homeAbortController.signal
+        });
         if (!response.ok) {
             throw new Error('API error');
         }
@@ -154,15 +153,25 @@ async function loadHomeMovies(filterType, isAppend = false) {
         if (loadMoreBtn) {
             loadMoreBtn.classList.toggle('is-hidden', homePage >= totalPages);
         }
-    } catch {
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
         if (!isAppend) {
-            setGridStatus(grid, 'Error loading movies. Make sure backend is running on http://localhost:5131.');
+            setGridStatus(grid, 'Unable to load movies right now. Please try again in a moment.');
         }
         if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const filterButtons = document.querySelectorAll('.filter-buttons .filter-btn');
+    for (const btn of filterButtons) {
+        btn.addEventListener('click', () => {
+            if (btn.dataset.filter) {
+                switchFilter(btn.dataset.filter);
+            }
+        });
+    }
+
     const loadMoreBtn = document.getElementById('homeLoadMoreBtn');
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', () => loadHomeMovies(currentHomeFilter, true));

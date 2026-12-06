@@ -100,6 +100,7 @@ function initPhotoUploads(initialUser) {
     const avatarPreview = document.getElementById('avatarPreview');
     const avatarStatus = document.getElementById('avatarUploadStatus');
     let selectedAvatarFile = null;
+    let avatarPreviewObjectUrl = null;
 
     if (avatarFileInput && uploadAvatarBtn) {
         avatarFileInput.addEventListener('change', (e) => {
@@ -107,7 +108,11 @@ function initPhotoUploads(initialUser) {
             if (file) {
                 selectedAvatarFile = file;
                 if (avatarFileName) avatarFileName.textContent = file.name;
-                if (avatarPreview) avatarPreview.src = URL.createObjectURL(file);
+                if (avatarPreviewObjectUrl) {
+                    URL.revokeObjectURL(avatarPreviewObjectUrl);
+                }
+                avatarPreviewObjectUrl = URL.createObjectURL(file);
+                if (avatarPreview) avatarPreview.src = avatarPreviewObjectUrl;
                 uploadAvatarBtn.disabled = false;
                 if (avatarStatus) {
                     avatarStatus.textContent = '';
@@ -176,6 +181,7 @@ function initPhotoUploads(initialUser) {
     const bannerPreview = document.getElementById('bannerPreview');
     const bannerStatus = document.getElementById('bannerUploadStatus');
     let selectedBannerFile = null;
+    let bannerPreviewObjectUrl = null;
 
     if (bannerFileInput && uploadBannerBtn) {
         bannerFileInput.addEventListener('change', (e) => {
@@ -183,7 +189,11 @@ function initPhotoUploads(initialUser) {
             if (file) {
                 selectedBannerFile = file;
                 if (bannerFileName) bannerFileName.textContent = file.name;
-                if (bannerPreview) bannerPreview.src = URL.createObjectURL(file);
+                if (bannerPreviewObjectUrl) {
+                    URL.revokeObjectURL(bannerPreviewObjectUrl);
+                }
+                bannerPreviewObjectUrl = URL.createObjectURL(file);
+                if (bannerPreview) bannerPreview.src = bannerPreviewObjectUrl;
                 uploadBannerBtn.disabled = false;
                 if (bannerStatus) {
                     bannerStatus.textContent = '';
@@ -240,6 +250,10 @@ function initPhotoUploads(initialUser) {
             }
         });
     }
+    window.addEventListener('beforeunload', () => {
+        if (avatarPreviewObjectUrl) URL.revokeObjectURL(avatarPreviewObjectUrl);
+        if (bannerPreviewObjectUrl) URL.revokeObjectURL(bannerPreviewObjectUrl);
+    });
 }
 
 function initUserSettings(user) {

@@ -212,7 +212,7 @@ async function fetchMovieDetails() {
         const movie = await response.json();
         renderMovieDetails(movie);
     } catch {
-        showDetailsError('Unable to load movie details. Please ensure the backend is running on http://localhost:5131.', 'Back to movies', 'movies.html');
+        showDetailsError('Unable to load movie details right now. Please try again later.', 'Back to movies', 'movies.html');
     }
 }
 

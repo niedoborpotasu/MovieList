@@ -364,7 +364,7 @@ async function fetchSeriesDetails() {
         const series = await response.json();
         renderSeriesDetails(series);
     } catch {
-        showDetailsError('Unable to load series details. Please ensure the backend is running on http://localhost:5131.', 'Back to series', 'series.html');
+        showDetailsError('Unable to load series details right now. Please try again later.', 'Back to series', 'series.html');
     }
 }
 

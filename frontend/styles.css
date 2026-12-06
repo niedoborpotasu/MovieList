@@ -2065,6 +2065,16 @@ main.container p {
   text-align: right;
 }
 
+.modal-error-msg {
+  margin: 0;
+  font-size: 13px;
+  color: #F87171;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
 .modal-delete-btn {
   background-color: transparent;
   color: #EF4444;

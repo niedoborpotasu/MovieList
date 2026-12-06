@@ -1,6 +1,7 @@
 const MOVIES_API_URL = (typeof API_ENDPOINTS !== 'undefined' && API_ENDPOINTS.movies) || 'http://localhost:5131/api/movies';
 
 let currentPage = 1;
+let moviesAbortController = null;
 
 function setGridStatus(container, text) {
     container.replaceChildren();
@@ -149,8 +150,15 @@ async function fetchMovies(isAppend = false) {
         params.append('minVotes', 1000);
     }
 
+    if (moviesAbortController) {
+        moviesAbortController.abort();
+    }
+    moviesAbortController = new AbortController();
+
     try {
-        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`);
+        const response = await fetch(`${MOVIES_API_URL}?${params.toString()}`, {
+            signal: moviesAbortController.signal
+        });
         if (!response.ok) {
             throw new Error('API error');
         }
@@ -162,9 +170,10 @@ async function fetchMovies(isAppend = false) {
         if (loadMoreBtn) {
             loadMoreBtn.classList.toggle('is-hidden', currentPage >= totalPages);
         }
-    } catch {
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
         if (!isAppend) {
-            setGridStatus(container, 'Error loading movies. Make sure backend is running on http://localhost:5131.');
+            setGridStatus(container, 'Unable to load movies right now. Please try again in a moment.');
         }
         if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
