@@ -173,58 +173,68 @@
                     </div>
 
                     <form class="settings-form" id="profileSettingsForm">
-                        <div class="settings-group">
-                            <label for="settingsUsername">Username</label>
-                            <input type="text" id="settingsUsername" class="settings-input">
-                        </div>
+                        <div class="settings-form-grid">
+                            <div class="settings-card">
+                                <h3>Account Details</h3>
+                                <div class="settings-group">
+                                    <label for="settingsUsername">Username</label>
+                                    <input type="text" id="settingsUsername" class="settings-input">
+                                </div>
 
-                        <div class="settings-group">
-                            <label for="settingsBio">Bio</label>
-                            <textarea id="settingsBio" class="settings-textarea" rows="3" placeholder="Tell us about yourself..."></textarea>
-                        </div>
+                                <div class="settings-group">
+                                    <label for="settingsEmail">Email</label>
+                                    <input type="email" id="settingsEmail" class="settings-input">
+                                </div>
 
-                        <div class="settings-group">
-                            <label for="settingsEmail">Email</label>
-                            <input type="email" id="settingsEmail" class="settings-input">
-                        </div>
+                                <div class="settings-group">
+                                    <label for="settingsBio">Bio</label>
+                                    <textarea id="settingsBio" class="settings-textarea" rows="4" placeholder="Tell us about yourself..."></textarea>
+                                </div>
+                            </div>
 
-                        <div class="settings-group">
-                            <label for="settingsRankingVisibility">Ranking visibility</label>
-                            <select id="settingsRankingVisibility" class="settings-input">
-                                <option value="Private">Private (Only me)</option>
-                                <option value="FriendsOnly">Friends only</option>
-                                <option value="Public">Public (Everyone)</option>
-                            </select>
-                            <span class="settings-hint">Choose who can view your movie &amp; series ranking.</span>
-                        </div>
+                            <div class="settings-card">
+                                <h3>Privacy &amp; Discovery</h3>
+                                <div class="settings-group">
+                                    <label for="settingsRankingVisibility">Ranking visibility</label>
+                                    <select id="settingsRankingVisibility" class="settings-input">
+                                        <option value="Private">Private (Only me)</option>
+                                        <option value="FriendsOnly">Friends only</option>
+                                        <option value="Public">Public (Everyone)</option>
+                                    </select>
+                                    <span class="settings-hint">Choose who can view your movie &amp; series ranking.</span>
+                                </div>
 
-                        <div class="settings-group">
-                            <label for="settingsFriendsListVisibility">Friends list visibility</label>
-                            <select id="settingsFriendsListVisibility" class="settings-input">
-                                <option value="Private">Private (Only me)</option>
-                                <option value="FriendsOnly">Friends only</option>
-                            </select>
-                            <span class="settings-hint">Choose whether your friends can see your friends list.</span>
-                        </div>
+                                <div class="settings-group">
+                                    <label for="settingsFriendsListVisibility">Friends list visibility</label>
+                                    <select id="settingsFriendsListVisibility" class="settings-input">
+                                        <option value="Private">Private (Only me)</option>
+                                        <option value="FriendsOnly">Friends only</option>
+                                    </select>
+                                    <span class="settings-hint">Choose whether your friends can see your friends list.</span>
+                                </div>
 
-                        <div class="settings-group">
-                            <label for="settingsIsDiscoverable">Discoverable in search</label>
-                            <select id="settingsIsDiscoverable" class="settings-input">
-                                <option value="true">Yes — others can find me and send friend requests</option>
-                                <option value="false">No — hide me from Find Users and block new requests</option>
-                            </select>
-                            <span class="settings-hint">Existing friends will still see you, and you can still add others.</span>
+                                <div class="settings-group">
+                                    <label for="settingsIsDiscoverable">Discoverable in search</label>
+                                    <select id="settingsIsDiscoverable" class="settings-input">
+                                        <option value="true">Yes — others can find me and send friend requests</option>
+                                        <option value="false">No — hide me from Find Users and block new requests</option>
+                                    </select>
+                                    <span class="settings-hint">Existing friends will still see you, and you can still add others.</span>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="settings-actions">
                             <button type="submit" class="settings-save-btn">Save Changes</button>
-                            <div id="settingsStatusMsg" class="photo-status-msg mt-sm"></div>
+                            <div id="settingsStatusMsg" class="photo-status-msg"></div>
                         </div>
                     </form>
 
                     <div class="settings-logout-section">
-                        <h3>Session & Security</h3>
-                        <p>Log out of your current profile session on this device.</p>
+                        <div class="settings-logout-info">
+                            <h3>Session &amp; Security</h3>
+                            <p>Log out of your current profile session on this device.</p>
+                        </div>
                         <button type="button" id="logoutBtn" class="settings-logout-btn">Log out</button>
                     </div>
                 </div>

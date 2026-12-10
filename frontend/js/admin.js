@@ -54,12 +54,12 @@ function renderStats(stats) {
             sub: `${stats.adminUsers} admin${stats.adminUsers === 1 ? '' : 's'}${deactivatedText}`
         },
         {
-            label: 'Titles in Rankings',
-            value: stats.totalRankingEntries,
-            sub: `${stats.movieRankingEntries} movies • ${stats.seriesRankingEntries} series`
+            label: 'User Rankings',
+            value: stats.activeRankings,
+            sub: `${stats.totalRankingEntries} total ${stats.totalRankingEntries === 1 ? 'entry' : 'entries'}`
         },
         {
-            label: 'Unique Titles',
+            label: 'Unique Titles in Rankings',
             value: stats.totalMediaItems,
             sub: `${stats.uniqueMovies} movies • ${stats.uniqueSeries} series`
         }

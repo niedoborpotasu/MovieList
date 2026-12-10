@@ -29,17 +29,28 @@ public class AdminController : ControllerBase
     [HttpGet("stats")]
     public async Task<ActionResult<AdminStatsDto>> GetStats()
     {
+        var uniqueMovies = await _context.UserMediaItems
+            .Where(u => u.MediaItem != null && u.MediaItem.MediaType == MediaType.Movie)
+            .Select(u => u.MediaItemId)
+            .Distinct()
+            .CountAsync();
+
+        var uniqueSeries = await _context.UserMediaItems
+            .Where(u => u.MediaItem != null && u.MediaItem.MediaType == MediaType.Series)
+            .Select(u => u.MediaItemId)
+            .Distinct()
+            .CountAsync();
+
         var stats = new AdminStatsDto
         {
             TotalUsers = await _context.Users.CountAsync(),
             AdminUsers = await _context.Users.CountAsync(u => u.IsAdmin),
             DeactivatedUsers = await _context.Users.CountAsync(u => !u.IsActive),
+            ActiveRankings = await _context.UserMediaItems.Select(u => u.UserId).Distinct().CountAsync(),
             TotalRankingEntries = await _context.UserMediaItems.CountAsync(),
-            MovieRankingEntries = await _context.UserMediaItems.CountAsync(u => u.MediaItem != null && u.MediaItem.MediaType == MediaType.Movie),
-            SeriesRankingEntries = await _context.UserMediaItems.CountAsync(u => u.MediaItem != null && u.MediaItem.MediaType == MediaType.Series),
-            TotalMediaItems = await _context.MediaItems.CountAsync(),
-            UniqueMovies = await _context.MediaItems.CountAsync(m => m.MediaType == MediaType.Movie),
-            UniqueSeries = await _context.MediaItems.CountAsync(m => m.MediaType == MediaType.Series)
+            TotalMediaItems = uniqueMovies + uniqueSeries,
+            UniqueMovies = uniqueMovies,
+            UniqueSeries = uniqueSeries
         };
 
         return Ok(stats);

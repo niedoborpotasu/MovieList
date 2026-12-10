@@ -200,15 +200,43 @@
 .profile-settings-section {
   background-color: #161D2A;
   border: 1px solid #2E3A4E;
-  padding: 24px;
+  padding: 28px;
   border-radius: 16px;
-  max-width: 700px;
+  width: 100%;
 }
 
 .settings-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+}
+
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 800px) {
+  .settings-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.settings-card {
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-card h3 {
+  font-size: 17px;
+  color: #ffffff;
+  margin: 0 0 4px 0;
 }
 
 .settings-group {
@@ -225,7 +253,9 @@
 
 .settings-input,
 .settings-textarea {
-  background-color: #1F293A;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #161D2A;
   border: 1px solid #2E3A4E;
   color: #ffffff;
   padding: 10px 14px;
@@ -235,6 +265,11 @@
   font-family: inherit;
 }
 
+.settings-textarea {
+  resize: vertical;
+  min-height: 108px;
+}
+
 .settings-input:focus,
 .settings-textarea:focus {
   border-color: #F59E0B;
@@ -242,13 +277,16 @@
 
 .settings-actions {
   display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .settings-save-btn {
   background-color: #F59E0B;
   color: #0D111A;
   border: none;
-  padding: 10px 24px;
+  padding: 11px 28px;
   border-radius: 8px;
   font-size: 15px;
   font-weight: 600;
@@ -261,16 +299,26 @@
 }
 
 .settings-logout-section {
-  margin-top: 30px;
-  padding-top: 24px;
-  border-top: 1px solid #2E3A4E;
+  margin-top: 28px;
+  padding: 20px;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.settings-logout-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .settings-logout-section h3 {
-  font-size: 18px;
+  font-size: 17px;
   color: #ffffff;
 }
 
@@ -281,8 +329,6 @@
 }
 
 .settings-logout-btn {
-  align-self: flex-start;
-  margin-top: 8px;
   background-color: #DC2626;
   color: #ffffff;
   border: none;
