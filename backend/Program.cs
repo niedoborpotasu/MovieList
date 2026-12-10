@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Data.Sqlite;
@@ -60,6 +61,43 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtSettings.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key)),
             ClockSkew = TimeSpan.FromMinutes(1)
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!int.TryParse(userIdClaim, out var userId))
+                {
+                    context.Fail("Invalid user identifier.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var user = await db.Users
+                    .AsNoTracking()
+                    .Select(u => new { u.Id, u.IsActive, u.IsAdmin })
+                    .FirstOrDefaultAsync(u => u.Id == userId);
+
+                if (user == null || !user.IsActive)
+                {
+                    context.Fail("Account is deactivated or does not exist.");
+                    return;
+                }
+
+                var tokenClaimsAdmin = context.Principal?.IsInRole("Admin") == true;
+                if (tokenClaimsAdmin && !user.IsAdmin)
+                {
+                    context.Fail("Admin privileges have been revoked.");
+                    return;
+                }
+
+                if (!tokenClaimsAdmin && user.IsAdmin && context.Principal?.Identity is ClaimsIdentity identity)
+                {
+                    identity.AddClaim(new Claim(ClaimTypes.Role, "Admin"));
+                }
+            }
         };
     });
 

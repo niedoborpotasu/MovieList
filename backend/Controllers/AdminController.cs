@@ -14,10 +14,31 @@ namespace backend.Controllers;
 public class AdminController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly HashSet<string> _rootAdminEmails;
 
-    public AdminController(AppDbContext context)
+    public AdminController(AppDbContext context, IConfiguration configuration)
     {
         _context = context;
+        _rootAdminEmails = (configuration.GetSection("Admin:Emails").Get<string[]>() ?? Array.Empty<string>())
+            .Where(e => !string.IsNullOrWhiteSpace(e))
+            .Select(e => e.Trim().ToLowerInvariant())
+            .ToHashSet();
+    }
+
+    private bool IsRootAdminEmail(string? email)
+    {
+        return !string.IsNullOrWhiteSpace(email) && _rootAdminEmails.Contains(email.Trim().ToLowerInvariant());
+    }
+
+    private async Task<bool> IsCurrentUserRootAdminAsync(int currentUserId)
+    {
+        var currentEmail = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == currentUserId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync();
+
+        return IsRootAdminEmail(currentEmail);
     }
 
     private bool TryGetCurrentUserId(out int userId)
@@ -101,6 +122,7 @@ public class AdminController : ControllerBase
             Username = u.Username,
             Email = u.Email,
             IsAdmin = u.IsAdmin,
+            IsRootAdmin = IsRootAdminEmail(u.Email),
             IsActive = u.IsActive,
             AvatarUrl = u.AvatarUrl,
             RankingVisibility = u.RankingVisibility.ToString(),
@@ -132,6 +154,16 @@ public class AdminController : ControllerBase
             return NotFound("User not found.");
         }
 
+        if (IsRootAdminEmail(user.Email))
+        {
+            return BadRequest("Root admin accounts cannot be modified.");
+        }
+
+        if (user.IsAdmin && !await IsCurrentUserRootAdminAsync(currentUserId))
+        {
+            return StatusCode(403, "Only a root admin can modify another admin account.");
+        }
+
         user.IsAdmin = dto.IsAdmin;
         await _context.SaveChangesAsync();
 
@@ -145,6 +177,7 @@ public class AdminController : ControllerBase
             Username = user.Username,
             Email = user.Email,
             IsAdmin = user.IsAdmin,
+            IsRootAdmin = IsRootAdminEmail(user.Email),
             IsActive = user.IsActive,
             AvatarUrl = user.AvatarUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
@@ -174,6 +207,16 @@ public class AdminController : ControllerBase
             return NotFound("User not found.");
         }
 
+        if (IsRootAdminEmail(user.Email))
+        {
+            return BadRequest("Root admin accounts cannot be deactivated.");
+        }
+
+        if (user.IsAdmin && !await IsCurrentUserRootAdminAsync(currentUserId))
+        {
+            return StatusCode(403, "Only a root admin can change the status of another admin account.");
+        }
+
         user.IsActive = dto.IsActive;
         await _context.SaveChangesAsync();
 
@@ -187,6 +230,7 @@ public class AdminController : ControllerBase
             Username = user.Username,
             Email = user.Email,
             IsAdmin = user.IsAdmin,
+            IsRootAdmin = IsRootAdminEmail(user.Email),
             IsActive = user.IsActive,
             AvatarUrl = user.AvatarUrl,
             RankingVisibility = user.RankingVisibility.ToString(),
@@ -214,6 +258,16 @@ public class AdminController : ControllerBase
         if (user == null)
         {
             return NotFound("User not found.");
+        }
+
+        if (IsRootAdminEmail(user.Email))
+        {
+            return BadRequest("Root admin accounts cannot be deleted.");
+        }
+
+        if (user.IsAdmin && !await IsCurrentUserRootAdminAsync(currentUserId))
+        {
+            return StatusCode(403, "Only a root admin can delete another admin account.");
         }
 
         if (user.IsActive)

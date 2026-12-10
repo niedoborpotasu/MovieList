@@ -111,9 +111,14 @@ function renderUsers() {
     }
 
     clearEmptyMessage();
+    const currentAdminEntry = me ? cachedUsers.find((u) => u.id === me.id) : null;
+    const amIRootAdmin = Boolean(currentAdminEntry && currentAdminEntry.isRootAdmin);
+
     const cards = list.map((user) => {
         const isMe = me && user.id === me.id;
         const isActive = user.isActive !== false;
+        const isRootAdmin = Boolean(user.isRootAdmin);
+        const canManage = !isMe && !isRootAdmin && (!user.isAdmin || amIRootAdmin);
 
         const card = document.createElement('div');
         card.className = `friend-card-full admin-item-card ${isActive ? '' : 'is-deactivated'}`.trim();
@@ -135,7 +140,7 @@ function renderUsers() {
 
         const roleTag = document.createElement('span');
         roleTag.className = `friend-tag ${user.isAdmin ? 'is-accent' : ''}`.trim();
-        roleTag.textContent = user.isAdmin ? 'Admin' : 'User';
+        roleTag.textContent = isRootAdmin ? 'Root Admin' : (user.isAdmin ? 'Admin' : 'User');
         titleRow.appendChild(roleTag);
 
         if (!isActive) {
@@ -175,13 +180,15 @@ function renderUsers() {
         const actions = document.createElement('div');
         actions.className = 'friend-card-actions';
 
-        const profileLink = document.createElement('a');
-        profileLink.href = isMe ? 'user.html' : `user.html?id=${encodeURIComponent(user.id)}`;
-        profileLink.className = 'btn-primary';
-        profileLink.textContent = 'Show Profile';
-        actions.appendChild(profileLink);
+        if (isActive) {
+            const profileLink = document.createElement('a');
+            profileLink.href = isMe ? 'user.html' : `user.html?id=${encodeURIComponent(user.id)}`;
+            profileLink.className = 'btn-primary';
+            profileLink.textContent = 'Show Profile';
+            actions.appendChild(profileLink);
+        }
 
-        if (!isMe) {
+        if (canManage) {
             if (isActive) {
                 const roleBtn = document.createElement('button');
                 roleBtn.type = 'button';

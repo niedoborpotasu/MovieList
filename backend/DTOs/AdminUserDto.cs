@@ -6,6 +6,7 @@ public class AdminUserDto
     public string Username { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool IsRootAdmin { get; set; }
     public bool IsActive { get; set; } = true;
     public string? AvatarUrl { get; set; }
     public string RankingVisibility { get; set; } = "FriendsOnly";

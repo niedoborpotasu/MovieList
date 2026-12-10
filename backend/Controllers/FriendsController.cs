@@ -59,6 +59,7 @@ public class FriendsController : ControllerBase
             .Include(f => f.Requester)
             .Include(f => f.Addressee)
             .Where(f => f.Status == FriendshipStatus.Accepted &&
+                        f.Requester.IsActive && f.Addressee.IsActive &&
                         (f.RequesterId == currentUserId || f.AddresseeId == currentUserId))
             .ToListAsync();
 
@@ -119,6 +120,7 @@ public class FriendsController : ControllerBase
             .Include(f => f.Requester)
             .Include(f => f.Addressee)
             .Where(f => f.Status == FriendshipStatus.Pending &&
+                        f.Requester.IsActive && f.Addressee.IsActive &&
                         (f.RequesterId == currentUserId || f.AddresseeId == currentUserId))
             .OrderByDescending(f => f.CreatedAt)
             .ToListAsync();
@@ -319,7 +321,9 @@ public class FriendsController : ControllerBase
             return Unauthorized();
         }
 
-        var friendship = await _context.Friendships.FindAsync(friendshipId);
+        var friendship = await _context.Friendships
+            .Include(f => f.Requester)
+            .FirstOrDefaultAsync(f => f.Id == friendshipId);
         if (friendship == null)
         {
             return NotFound("Friend request not found.");
@@ -328,6 +332,11 @@ public class FriendsController : ControllerBase
         if (friendship.AddresseeId != currentUserId)
         {
             return Forbid();
+        }
+
+        if (!friendship.Requester.IsActive)
+        {
+            return BadRequest("This user account is no longer active.");
         }
 
         if (friendship.Status == FriendshipStatus.Accepted)
@@ -493,6 +502,7 @@ public class FriendsController : ControllerBase
                 .Include(f => f.Requester)
                 .Include(f => f.Addressee)
                 .Where(f => f.Status == FriendshipStatus.Accepted &&
+                            f.Requester.IsActive && f.Addressee.IsActive &&
                             (f.RequesterId == targetUserId || f.AddresseeId == targetUserId))
                 .ToListAsync();
 

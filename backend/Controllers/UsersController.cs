@@ -111,6 +111,11 @@ public class UsersController : ControllerBase
         var trimmedEmail = dto.Email.Trim();
         var trimmedUsername = dto.Username.Trim();
 
+        if (trimmedUsername.Length < MinUsernameLength || trimmedUsername.Length > MaxUsernameLength)
+        {
+            return BadRequest($"Username must be between {MinUsernameLength} and {MaxUsernameLength} characters.");
+        }
+
         var emailExists = await _context.Users.AnyAsync(u => u.Email.ToLower() == trimmedEmail.ToLower());
         if (emailExists)
         {
@@ -165,6 +170,9 @@ public class UsersController : ControllerBase
         });
     }
 
+    private const int MinUsernameLength = 3;
+    private const int MaxUsernameLength = 30;
+    private const int MaxBioLength = 300;
     private const long MaxImageSizeBytes = 5 * 1024 * 1024;
     private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -218,6 +226,11 @@ public class UsersController : ControllerBase
         if (!string.IsNullOrWhiteSpace(dto.Username))
         {
             var trimmedUsername = dto.Username.Trim();
+            if (trimmedUsername.Length < MinUsernameLength || trimmedUsername.Length > MaxUsernameLength)
+            {
+                return BadRequest($"Username must be between {MinUsernameLength} and {MaxUsernameLength} characters.");
+            }
+
             if (!trimmedUsername.Equals(user.Username, StringComparison.Ordinal))
             {
                 var usernameExists = await _context.Users
@@ -252,7 +265,12 @@ public class UsersController : ControllerBase
 
         if (dto.Bio != null)
         {
-            user.Bio = dto.Bio.Trim();
+            var trimmedBio = dto.Bio.Trim();
+            if (trimmedBio.Length > MaxBioLength)
+            {
+                return BadRequest($"Bio cannot exceed {MaxBioLength} characters.");
+            }
+            user.Bio = trimmedBio;
         }
 
         if (!string.IsNullOrWhiteSpace(dto.RankingVisibility))
