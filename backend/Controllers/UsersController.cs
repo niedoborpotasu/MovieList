@@ -172,7 +172,7 @@ public class UsersController : ControllerBase
 
     private const int MinUsernameLength = 3;
     private const int MaxUsernameLength = 30;
-    private const int MaxBioLength = 300;
+    private const int MaxBioLength = 160;
     private const long MaxImageSizeBytes = 5 * 1024 * 1024;
     private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {

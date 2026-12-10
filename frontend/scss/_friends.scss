@@ -114,6 +114,7 @@
 
 .friend-details {
   flex-grow: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -122,12 +123,15 @@
 .friend-title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .friend-title-row h3 {
   font-size: 20px;
   color: #ffffff;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .friend-tag {
@@ -143,6 +147,12 @@
   font-size: 14px;
   color: #94A3B8;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .friend-meta {

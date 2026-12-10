@@ -188,7 +188,8 @@
 
                                 <div class="settings-group">
                                     <label for="settingsBio">Bio</label>
-                                    <textarea id="settingsBio" class="settings-textarea" rows="4" maxlength="300" placeholder="Tell us about yourself (max 300 chars)..."></textarea>
+                                    <textarea id="settingsBio" class="settings-textarea" rows="3" maxlength="160" placeholder="Tell us about yourself (max 160 chars)..."></textarea>
+                                    <span id="settingsBioCounter" class="modal-char-counter">0 / 160</span>
                                 </div>
                             </div>
 
@@ -226,6 +227,7 @@
 
                         <div class="settings-actions">
                             <button type="submit" class="settings-save-btn">Save Changes</button>
+                            <button type="button" id="resetSettingsBtn" class="settings-reset-btn" disabled>Reset Changes</button>
                             <div id="settingsStatusMsg" class="photo-status-msg"></div>
                         </div>
                     </form>

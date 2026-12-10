@@ -822,8 +822,8 @@ main.container p {
 
 .profile-section {
   display: flex;
-  align-items: center;
-  justify-content: left;
+  align-items: flex-start;
+  justify-content: flex-start;
 }
 
 .profile-banner {
@@ -846,31 +846,42 @@ main.container p {
      object-fit: cover;
   border: 5px solid #2E3A4E;
   z-index: 1001;
+  flex-shrink: 0;
 }
 
 .info-holder {
-  margin-top: -10px;
+  margin-top: 0;
+  padding-top: 18px;
   display: flex;
   flex-direction: column;
-  align-items: left;
-  justify-content: center;
-  gap: 5px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding-right: 40px;
 }
 
 .profile-username {
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 700;
   font-family: sans-serif;
   color: #ffffff;
-  line-height: 44px;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-bio {
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 400;
   font-family: sans-serif;
   color: #94A3B8;
-  line-height: 22px;
+  line-height: 1.45;
+  max-width: 720px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-nav-bar {
@@ -985,18 +996,28 @@ main.container p {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
 }
 
 .friend-name {
   font-size: 16px;
   font-weight: 700;
   color: #ffffff;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .friend-status {
   font-size: 13px;
   color: #94A3B8;
   opacity: 0.9;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .friend-shared {
@@ -1117,6 +1138,28 @@ main.container p {
 
 .settings-save-btn:hover {
   background-color: #D97706;
+}
+
+.settings-reset-btn {
+  background-color: #1F293A;
+  color: #E2E8F0;
+  border: 1px solid #2E3A4E;
+  padding: 11px 22px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.settings-reset-btn:hover:not(:disabled) {
+  background-color: #2E3A4E;
+  border-color: #475569;
+}
+
+.settings-reset-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .settings-logout-section {
@@ -1425,6 +1468,7 @@ main.container p {
 
 .friend-details {
   flex-grow: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1433,12 +1477,15 @@ main.container p {
 .friend-title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .friend-title-row h3 {
   font-size: 20px;
   color: #ffffff;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .friend-tag {
@@ -1454,6 +1501,12 @@ main.container p {
   font-size: 14px;
   color: #94A3B8;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .friend-meta {

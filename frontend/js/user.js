@@ -68,6 +68,40 @@ function applyUserPhotos(user) {
     if (bannerPreview) bannerPreview.src = bannerUrl;
 }
 
+function updateBioCounter() {
+    const bioInput = document.getElementById('settingsBio');
+    const counter = document.getElementById('settingsBioCounter');
+    if (bioInput && counter) {
+        counter.textContent = `${bioInput.value.length} / 160`;
+    }
+}
+
+function hasUnsavedSettingsChanges(savedUser) {
+    if (!savedUser) return false;
+    const usernameInput = document.getElementById('settingsUsername');
+    const bioInput = document.getElementById('settingsBio');
+    const emailInput = document.getElementById('settingsEmail');
+    const visibilitySelect = document.getElementById('settingsRankingVisibility');
+    const friendsVisibilitySelect = document.getElementById('settingsFriendsListVisibility');
+    const discoverableSelect = document.getElementById('settingsIsDiscoverable');
+
+    if (usernameInput && usernameInput.value !== (savedUser.username || '')) return true;
+    if (bioInput && bioInput.value !== (savedUser.bio || '')) return true;
+    if (emailInput && emailInput.value !== (savedUser.email || '')) return true;
+    if (visibilitySelect && visibilitySelect.value !== (savedUser.rankingVisibility || 'FriendsOnly')) return true;
+    if (friendsVisibilitySelect && friendsVisibilitySelect.value !== (savedUser.friendsListVisibility || 'FriendsOnly')) return true;
+    const savedDiscoverable = savedUser.isDiscoverable === false ? 'false' : 'true';
+    if (discoverableSelect && discoverableSelect.value !== savedDiscoverable) return true;
+    return false;
+}
+
+function syncResetButtonState(savedUser) {
+    const resetBtn = document.getElementById('resetSettingsBtn');
+    if (resetBtn) {
+        resetBtn.disabled = !hasUnsavedSettingsChanges(savedUser);
+    }
+}
+
 function applyUserData(user) {
     if (!user) return;
     const profileUsername = document.getElementById('profileUsername');
@@ -88,6 +122,8 @@ function applyUserData(user) {
     if (friendsVisibilitySelect) friendsVisibilitySelect.value = user.friendsListVisibility || 'FriendsOnly';
     if (discoverableSelect) discoverableSelect.value = user.isDiscoverable === false ? 'false' : 'true';
 
+    updateBioCounter();
+    syncResetButtonState(user);
     applyUserPhotos(user);
 }
 
@@ -533,8 +569,37 @@ function initUserSettings(user) {
 
     const settingsForm = document.getElementById('profileSettingsForm');
     const statusMsg = document.getElementById('settingsStatusMsg');
+    const resetBtn = document.getElementById('resetSettingsBtn');
 
     if (settingsForm) {
+        const watchedIds = [
+            'settingsUsername',
+            'settingsBio',
+            'settingsEmail',
+            'settingsRankingVisibility',
+            'settingsFriendsListVisibility',
+            'settingsIsDiscoverable'
+        ];
+        for (const fieldId of watchedIds) {
+            const el = document.getElementById(fieldId);
+            if (!el) continue;
+            const handleChange = () => {
+                if (fieldId === 'settingsBio') updateBioCounter();
+                syncResetButtonState(getCurrentUser() || user);
+            };
+            el.addEventListener('input', handleChange);
+            el.addEventListener('change', handleChange);
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+                const saved = getCurrentUser() || user;
+                applyUserData(saved);
+                showSettingsStatus(statusMsg, 'Changes discarded.', false);
+                hideSettingsStatus(statusMsg, 2000);
+            });
+        }
+
         settingsForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
