@@ -44,6 +44,11 @@ public class AuthController : ControllerBase
             return Unauthorized("Invalid email or password.");
         }
 
+        if (!user.IsActive)
+        {
+            return Unauthorized("This account has been deactivated. Contact an administrator.");
+        }
+
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
         {
             user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
@@ -69,7 +74,7 @@ public class AuthController : ControllerBase
         }
 
         var user = await _context.Users.FindAsync(userId);
-        if (user == null)
+        if (user == null || !user.IsActive)
         {
             return Unauthorized();
         }

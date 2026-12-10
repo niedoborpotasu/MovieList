@@ -31,6 +31,9 @@ public class AppDbContext : DbContext
             entity.Property(u => u.IsDiscoverable)
                 .HasDefaultValue(true)
                 .ValueGeneratedNever();
+            entity.Property(u => u.IsActive)
+                .HasDefaultValue(true)
+                .ValueGeneratedNever();
 
             entity.HasIndex(u => u.Email).IsUnique();
             entity.HasIndex(u => u.Username).IsUnique();

@@ -113,6 +113,10 @@ namespace backend.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(1);
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("INTEGER");
 

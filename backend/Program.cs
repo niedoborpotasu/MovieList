@@ -85,6 +85,31 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+
+    var adminEmails = builder.Configuration
+        .GetSection("Admin:Emails")
+        .Get<string[]>() ?? Array.Empty<string>();
+
+    var normalizedAdminEmails = adminEmails
+        .Where(e => !string.IsNullOrWhiteSpace(e))
+        .Select(e => e.Trim().ToLowerInvariant())
+        .ToHashSet();
+
+    if (normalizedAdminEmails.Count > 0)
+    {
+        var usersToPromote = db.Users
+            .Where(u => !u.IsAdmin && normalizedAdminEmails.Contains(u.Email.ToLower()))
+            .ToList();
+
+        if (usersToPromote.Count > 0)
+        {
+            foreach (var adminUser in usersToPromote)
+            {
+                adminUser.IsAdmin = true;
+            }
+            db.SaveChanges();
+        }
+    }
 }
 
 if (app.Environment.IsDevelopment())

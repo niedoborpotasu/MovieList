@@ -159,7 +159,7 @@ public class FriendsController : ControllerBase
 
         var trimmed = query?.Trim() ?? string.Empty;
         IQueryable<User> usersQuery = _context.Users
-            .Where(u => u.Id != currentUserId && u.IsDiscoverable);
+            .Where(u => u.Id != currentUserId && u.IsActive && u.IsDiscoverable);
 
         if (!string.IsNullOrWhiteSpace(trimmed))
         {
@@ -258,7 +258,7 @@ public class FriendsController : ControllerBase
         }
 
         var targetUser = await _context.Users.FindAsync(targetUserId);
-        if (targetUser == null)
+        if (targetUser == null || !targetUser.IsActive)
         {
             return NotFound("User not found.");
         }
@@ -375,7 +375,7 @@ public class FriendsController : ControllerBase
         }
 
         var targetUser = await _context.Users.FindAsync(targetUserId);
-        if (targetUser == null)
+        if (targetUser == null || !targetUser.IsActive)
         {
             return NotFound("User not found.");
         }

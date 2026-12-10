@@ -217,9 +217,9 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: #D97706;
   }
 
@@ -227,9 +227,42 @@
     background-color: #DC2626;
     color: #ffffff;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background-color: #B91C1C;
     }
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.app-confirm-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-confirm-input-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #D8E3ED;
+}
+
+.app-confirm-input {
+  width: 100%;
+  background-color: #1F293A;
+  border: 1px solid #2E3A4E;
+  color: #ffffff;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+
+  &:focus {
+    border-color: #EF4444;
   }
 }
 

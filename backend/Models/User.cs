@@ -7,6 +7,7 @@ public class User
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public bool IsAdmin { get; set; }
+    public bool IsActive { get; set; } = true;
     public string? Bio { get; set; }
     public string? AvatarUrl { get; set; }
     public string? BannerUrl { get; set; }

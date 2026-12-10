@@ -5,7 +5,9 @@ export function showConfirmModal({
     message = 'Are you sure?',
     confirmText = 'Confirm',
     cancelText = 'Cancel',
-    danger = false
+    danger = false,
+    requireInputMatch = null,
+    inputLabel = null
 } = {}) {
     return new Promise((resolve) => {
         if (activeConfirmBackdrop) {
@@ -32,6 +34,27 @@ export function showConfirmModal({
         body.className = 'app-confirm-message';
         body.textContent = message;
 
+        dialog.append(heading, body);
+
+        let matchInput = null;
+        if (requireInputMatch) {
+            const inputWrap = document.createElement('div');
+            inputWrap.className = 'app-confirm-input-wrap';
+
+            const label = document.createElement('label');
+            label.className = 'app-confirm-input-label';
+            label.textContent = inputLabel || `Type "${requireInputMatch}" to confirm:`;
+
+            matchInput = document.createElement('input');
+            matchInput.type = 'text';
+            matchInput.className = 'app-confirm-input';
+            matchInput.placeholder = requireInputMatch;
+            matchInput.autocomplete = 'off';
+
+            inputWrap.append(label, matchInput);
+            dialog.appendChild(inputWrap);
+        }
+
         const actions = document.createElement('div');
         actions.className = 'app-confirm-actions';
 
@@ -45,8 +68,21 @@ export function showConfirmModal({
         confirmBtn.className = `app-confirm-ok-btn ${danger ? 'is-danger' : ''}`.trim();
         confirmBtn.textContent = confirmText;
 
+        if (requireInputMatch) {
+            confirmBtn.disabled = true;
+            matchInput.addEventListener('input', () => {
+                confirmBtn.disabled = matchInput.value.trim() !== requireInputMatch;
+            });
+            matchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !confirmBtn.disabled) {
+                    e.preventDefault();
+                    cleanup(true);
+                }
+            });
+        }
+
         actions.append(cancelBtn, confirmBtn);
-        dialog.append(heading, body, actions);
+        dialog.appendChild(actions);
         backdrop.appendChild(dialog);
         document.body.appendChild(backdrop);
         activeConfirmBackdrop = backdrop;
@@ -70,7 +106,9 @@ export function showConfirmModal({
         }
 
         cancelBtn.addEventListener('click', () => cleanup(false));
-        confirmBtn.addEventListener('click', () => cleanup(true));
+        confirmBtn.addEventListener('click', () => {
+            if (!confirmBtn.disabled) cleanup(true);
+        });
         backdrop.addEventListener('click', (e) => {
             if (e.target === backdrop) {
                 cleanup(false);
@@ -78,6 +116,10 @@ export function showConfirmModal({
         });
         document.addEventListener('keydown', onKeyDown);
 
-        cancelBtn.focus();
+        if (matchInput) {
+            matchInput.focus();
+        } else {
+            cancelBtn.focus();
+        }
     });
 }
