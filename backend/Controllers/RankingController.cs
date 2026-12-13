@@ -16,11 +16,16 @@ public class RankingController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly TmdbService _tmdbService;
+    private readonly RecommendationService _recommendationService;
 
-    public RankingController(AppDbContext context, TmdbService tmdbService)
+    public RankingController(
+        AppDbContext context,
+        TmdbService tmdbService,
+        RecommendationService recommendationService)
     {
         _context = context;
         _tmdbService = tmdbService;
+        _recommendationService = recommendationService;
     }
 
     private bool TryGetCurrentUserId(out int userId)
@@ -586,6 +591,7 @@ public class RankingController : ControllerBase
         try
         {
             await _context.SaveChangesAsync();
+            _recommendationService.InvalidateModelCache();
         }
         catch (DbUpdateException)
         {
@@ -665,6 +671,7 @@ public class RankingController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
+        _recommendationService.InvalidateModelCache();
 
         var result = new RankingItemDto
         {
@@ -706,6 +713,7 @@ public class RankingController : ControllerBase
 
         _context.UserMediaItems.Remove(userMedia);
         await _context.SaveChangesAsync();
+        _recommendationService.InvalidateModelCache();
 
         return NoContent();
     }

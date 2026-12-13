@@ -37,6 +37,7 @@ builder.Services.AddHttpClient<TmdbService>(client =>
 
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.AddScoped<PhotoService>();
+builder.Services.AddScoped<RecommendationService>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtSettings = jwtSection.Get<JwtSettings>() ?? new JwtSettings();

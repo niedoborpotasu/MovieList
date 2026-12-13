@@ -131,6 +131,42 @@ public class TmdbService
         return response?.Results ?? new List<TmdbMovieDto>();
     }
 
+    public async Task<List<TmdbTvDto>> GetPopularTvShowsAsync()
+    {
+        var response = await GetJsonOrNullAsync<TmdbTvResponseDto>("tv/popular");
+        return response?.Results ?? new List<TmdbTvDto>();
+    }
+
+    public async Task<List<TmdbMovieDto>> GetMovieRecommendationsAsync(int movieId)
+    {
+        if (movieId <= 0) return new List<TmdbMovieDto>();
+        var cacheKey = $"tmdb_movie_recs:{movieId}";
+        if (_cache.TryGetValue(cacheKey, out List<TmdbMovieDto>? cached) && cached != null)
+        {
+            return cached;
+        }
+
+        var response = await GetJsonOrNullAsync<TmdbResponseDto>($"movie/{movieId}/recommendations?page=1");
+        var results = response?.Results ?? new List<TmdbMovieDto>();
+        _cache.Set(cacheKey, results, TimeSpan.FromHours(6));
+        return results;
+    }
+
+    public async Task<List<TmdbTvDto>> GetTvRecommendationsAsync(int tvId)
+    {
+        if (tvId <= 0) return new List<TmdbTvDto>();
+        var cacheKey = $"tmdb_tv_recs:{tvId}";
+        if (_cache.TryGetValue(cacheKey, out List<TmdbTvDto>? cached) && cached != null)
+        {
+            return cached;
+        }
+
+        var response = await GetJsonOrNullAsync<TmdbTvResponseDto>($"tv/{tvId}/recommendations?page=1");
+        var results = response?.Results ?? new List<TmdbTvDto>();
+        _cache.Set(cacheKey, results, TimeSpan.FromHours(6));
+        return results;
+    }
+
     private async Task<T?> GetCachedDiscoverPageAsync<T>(string url)
     {
         var cacheKey = $"tmdb_discover:{url}";

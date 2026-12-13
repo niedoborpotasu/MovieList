@@ -12,6 +12,23 @@
             <img src="img/banner.png" alt="MovieList Banner">
         </div>
 
+        <section class="recommendations-section container" id="recommendationsSection" aria-label="Recommended for you">
+            <div class="recommendations-header">
+                <div class="recommendations-title-wrap">
+                    <h2>Recommended for you</h2>
+                    <span class="rec-mode-badge is-hidden" id="recModeBadge"></span>
+                </div>
+                <button type="button" id="refreshRecsBtn" class="rec-refresh-btn">Refresh picks</button>
+            </div>
+            <p class="recommendations-hint is-hidden" id="recHintText"></p>
+            <div class="trending-main">
+                <div class="movies-grid" id="recommendationsGrid"></div>
+                <div class="load-more-container">
+                    <button id="recsLoadMoreBtn" class="load-more-btn is-hidden">Load more recommendations</button>
+                </div>
+            </div>
+        </section>
+
         <div class="trending-section container">
             <div class="trending-header">
                 <h2>Trending movies</h2>

@@ -8,5 +8,6 @@ export const API_ENDPOINTS = {
     users: `${API_BASE_URL}/users`,
     friends: `${API_BASE_URL}/friends`,
     episodes: `${API_BASE_URL}/episodes`,
-    admin: `${API_BASE_URL}/admin`
+    admin: `${API_BASE_URL}/admin`,
+    recommendations: `${API_BASE_URL}/recommendations`
 };

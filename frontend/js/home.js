@@ -1,13 +1,174 @@
 import { API_ENDPOINTS } from './config.js';
-import './auth.js';
+import { authFetch, getCurrentUser } from './auth.js';
 import './header.js';
 import { setGridStatus, createMediaCard } from './cards.js';
 
 const MOVIES_API_URL = API_ENDPOINTS.movies;
+const RECOMMENDATIONS_API_URL = API_ENDPOINTS.recommendations;
 
 let homePage = 1;
+let recsPage = 1;
 let currentHomeFilter = 'today';
 let homeAbortController = null;
+
+function createRecommendationCard(item) {
+    const isSeries = (item.mediaType || '').toLowerCase() === 'series';
+    const title = item.title || (isSeries ? 'Series' : 'Movie');
+    const year = item.year ? String(item.year) : 'N/A';
+    const posterSrc = item.poster
+        ? item.poster
+        : `https://placehold.co/500x750/2D3354/D8E3ED?text=${encodeURIComponent(title)}`;
+
+    const card = document.createElement('a');
+    card.className = 'movie-card recommendation-card';
+    card.href = `${isSeries ? 'series-details.html' : 'movie-details.html'}?id=${encodeURIComponent(item.tmdbId)}`;
+    card.dataset.id = item.tmdbId;
+
+    const img = document.createElement('img');
+    img.src = posterSrc;
+    img.alt = title;
+
+    const ML_TIER_LABELS = {
+        top: 'Top Match',
+        great: 'Great Match',
+        good: 'Good Match',
+        mild: 'Worth a Look'
+    };
+
+    const reasonBadge = document.createElement('span');
+    let sourceClass = 'is-popular';
+    if (item.source === 'ml') {
+        const tierSuffix = item.matchTier ? ` is-ml-${item.matchTier}` : '';
+        sourceClass = `is-ml${tierSuffix}`;
+    } else if (item.source === 'tmdb') {
+        sourceClass = 'is-tmdb';
+    } else if (item.source === 'community') {
+        sourceClass = 'is-community';
+    }
+    reasonBadge.className = `rec-reason-badge ${sourceClass}`;
+    reasonBadge.textContent = item.reason || 'Recommended';
+    reasonBadge.title = item.reason || 'Recommended';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'movie-overlay';
+
+    const overlayTop = document.createElement('div');
+    overlayTop.className = 'overlay-top';
+
+    const categoryEl = document.createElement('span');
+    categoryEl.className = 'movie-votes';
+    categoryEl.textContent = item.category || (isSeries ? 'Series' : 'Movie');
+
+    const ratingEl = document.createElement('span');
+    ratingEl.className = 'movie-rating';
+    if (item.source === 'ml') {
+        ratingEl.textContent = (item.matchTier && ML_TIER_LABELS[item.matchTier]) || 'ML Match';
+    } else if (item.voteAverage !== null && item.voteAverage !== undefined) {
+        ratingEl.textContent = `${Number(item.voteAverage).toFixed(1)}/10`;
+    } else {
+        ratingEl.textContent = 'Pick';
+    }
+
+    overlayTop.append(categoryEl, ratingEl);
+
+    const overlayBottom = document.createElement('div');
+    overlayBottom.className = 'overlay-bottom';
+
+    const h3 = document.createElement('h3');
+    h3.textContent = title;
+
+    const yearEl = document.createElement('span');
+    yearEl.className = 'movie-year';
+    yearEl.textContent = year;
+
+    overlayBottom.append(h3, yearEl);
+    overlay.append(overlayTop, overlayBottom);
+    card.append(img, reasonBadge, overlay);
+
+    return card;
+}
+
+async function loadRecommendations(isAppend = false, forceRefresh = false) {
+    const grid = document.getElementById('recommendationsGrid');
+    const modeBadge = document.getElementById('recModeBadge');
+    const hintText = document.getElementById('recHintText');
+    const refreshBtn = document.getElementById('refreshRecsBtn');
+    const loadMoreBtn = document.getElementById('recsLoadMoreBtn');
+    if (!grid) return;
+
+    if (!getCurrentUser()) return;
+
+    if (isAppend) {
+        recsPage++;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
+    } else {
+        recsPage = 1;
+        setGridStatus(grid, 'Generating personalized recommendations...');
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+    }
+
+    if (refreshBtn) refreshBtn.disabled = true;
+
+    const params = new URLSearchParams({
+        page: String(recsPage),
+        pageSize: '10'
+    });
+    if (forceRefresh) {
+        params.append('refresh', 'true');
+    }
+
+    try {
+        const response = await authFetch(`${RECOMMENDATIONS_API_URL}?${params.toString()}`);
+        if (!response.ok) {
+            throw new Error('API error');
+        }
+
+        const data = await response.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        if (!isAppend) {
+            if (modeBadge) {
+                modeBadge.textContent = data.modeLabel || 'Recommended';
+                modeBadge.className = `rec-mode-badge mode-${data.mode || 'cold-start'}`;
+                modeBadge.classList.remove('is-hidden');
+            }
+
+            if (hintText) {
+                if (data.hint) {
+                    hintText.textContent = data.hint;
+                    hintText.classList.remove('is-hidden');
+                } else {
+                    hintText.classList.add('is-hidden');
+                }
+            }
+        }
+
+        if (!isAppend && items.length === 0) {
+            setGridStatus(grid, 'Rate a few movies or series in your ranking to see personalized picks.');
+            if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+            return;
+        }
+
+        const cards = items.map(createRecommendationCard);
+        if (isAppend) {
+            grid.append(...cards);
+        } else {
+            grid.replaceChildren(...cards);
+        }
+
+        if (loadMoreBtn) {
+            loadMoreBtn.classList.toggle('is-hidden', !data.hasMore);
+        }
+    } catch {
+        if (!isAppend) {
+            setGridStatus(grid, 'Unable to load recommendations right now.');
+        }
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+    } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (loadMoreBtn) loadMoreBtn.disabled = false;
+    }
+}
 
 function switchFilter(filterType) {
     currentHomeFilter = filterType;
@@ -96,6 +257,18 @@ function initHomePage() {
     if (loadMoreBtn) {
         loadMoreBtn.addEventListener('click', () => loadHomeMovies(currentHomeFilter, true));
     }
+
+    const refreshRecsBtn = document.getElementById('refreshRecsBtn');
+    if (refreshRecsBtn) {
+        refreshRecsBtn.addEventListener('click', () => loadRecommendations(false, true));
+    }
+
+    const recsLoadMoreBtn = document.getElementById('recsLoadMoreBtn');
+    if (recsLoadMoreBtn) {
+        recsLoadMoreBtn.addEventListener('click', () => loadRecommendations(true, false));
+    }
+
+    loadRecommendations(false, false);
     loadHomeMovies('today', false);
 }
 
