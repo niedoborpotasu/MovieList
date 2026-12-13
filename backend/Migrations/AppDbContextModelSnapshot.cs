@@ -54,8 +54,14 @@ namespace backend.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsAnimation")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("MediaType")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("OriginalLanguage")
+                        .HasColumnType("TEXT");
 
                     b.Property<double?>("Popularity")
                         .HasColumnType("REAL");

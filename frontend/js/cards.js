@@ -88,7 +88,8 @@ export function initBrowsePage(config) {
     const {
         apiUrl,
         mediaType,
-        genreSelectId,
+        genreFilterId,
+        excludeAnimationId,
         sortSelectId,
         yearFromId,
         yearToId,
@@ -98,8 +99,54 @@ export function initBrowsePage(config) {
         errorText
     } = config;
 
+    const ANIMATION_GENRE_ID = '16';
+    const ANIME_GENRE_ID = 'anime';
+
     let currentPage = 1;
     let abortController = null;
+
+    function getSelectedGenreCheckboxes() {
+        const filterEl = document.getElementById(genreFilterId);
+        if (!filterEl) return [];
+        return Array.from(filterEl.querySelectorAll('.genre-checkbox-list input[type="checkbox"]:checked'));
+    }
+
+    function updateGenreTriggerUi() {
+        const filterEl = document.getElementById(genreFilterId);
+        if (!filterEl) return;
+
+        const trigger = filterEl.querySelector('.genre-multiselect-trigger');
+        const labelEl = filterEl.querySelector('.genre-trigger-label');
+        const clearBtn = filterEl.querySelector('.genre-clear-btn');
+        const checked = getSelectedGenreCheckboxes();
+
+        if (labelEl) {
+            if (checked.length === 0) {
+                labelEl.textContent = 'All genres';
+            } else if (checked.length <= 2) {
+                labelEl.textContent = checked.map((cb) => cb.dataset.name || '').filter(Boolean).join(', ');
+            } else {
+                labelEl.textContent = `Genres (${checked.length} selected)`;
+            }
+        }
+
+        if (trigger) {
+            trigger.classList.toggle('has-selection', checked.length > 0);
+        }
+
+        if (clearBtn) {
+            clearBtn.classList.toggle('is-hidden', checked.length === 0);
+        }
+    }
+
+    function updateExcludeAnimationUi() {
+        const excludeCheckbox = document.getElementById(excludeAnimationId);
+        if (!excludeCheckbox) return;
+        const pill = excludeCheckbox.closest('.filter-toggle-pill');
+        if (pill) {
+            pill.classList.toggle('active', excludeCheckbox.checked);
+        }
+    }
 
     function renderItems(items, isAppend) {
         const container = document.querySelector('.movies-results-grid');
@@ -132,13 +179,19 @@ export function initBrowsePage(config) {
         }
 
         const searchInput = document.querySelector('.search-box-large input');
-        const genreSelect = document.getElementById(genreSelectId);
+        const excludeCheckbox = document.getElementById(excludeAnimationId);
         const sortSelect = document.getElementById(sortSelectId);
         const yearFromInput = document.getElementById(yearFromId);
         const yearToInput = document.getElementById(yearToId);
 
         const query = searchInput ? searchInput.value.trim() : '';
-        const selectedGenre = genreSelect ? genreSelect.value : '';
+        const selectedRawIds = getSelectedGenreCheckboxes().map((cb) => cb.value);
+        const isAnimeSelected = selectedRawIds.includes(ANIME_GENRE_ID);
+        const isAnimationSelected = selectedRawIds.includes(ANIMATION_GENRE_ID);
+        const selectedGenreIds = Array.from(new Set(
+            selectedRawIds.map((id) => (id === ANIME_GENRE_ID ? ANIMATION_GENRE_ID : id))
+        ));
+        const excludeAnimation = Boolean(excludeCheckbox && excludeCheckbox.checked);
         const sortBy = sortSelect ? sortSelect.value : 'vote_count.desc';
         const yearFrom = yearFromInput ? yearFromInput.value.trim() : '';
         const yearTo = yearToInput ? yearToInput.value.trim() : '';
@@ -147,11 +200,18 @@ export function initBrowsePage(config) {
         params.append('page', currentPage);
         if (query) params.append('query', query);
 
-        if (selectedGenre === 'anime') {
-            params.append('genreId', '16');
+        if (selectedGenreIds.length > 0) {
+            params.append('genreIds', selectedGenreIds.join(','));
+        }
+
+        if (isAnimeSelected && !isAnimationSelected) {
             params.append('originalLanguage', 'ja');
-        } else if (selectedGenre) {
-            params.append('genreId', selectedGenre);
+        } else if (isAnimationSelected && !isAnimeSelected) {
+            params.append('excludeJapaneseAnimation', 'true');
+        }
+
+        if (excludeAnimation) {
+            params.append('excludeAnimation', 'true');
         }
 
         if (yearFrom) params.append('yearFrom', yearFrom);
@@ -193,47 +253,142 @@ export function initBrowsePage(config) {
         }
     }
 
-    async function loadGenres() {
-        const genreSelect = document.getElementById(genreSelectId);
-        if (!genreSelect) return;
+    async function loadGenres(onGenreChange) {
+        const filterEl = document.getElementById(genreFilterId);
+        if (!filterEl) return;
+        const listEl = filterEl.querySelector('.genre-checkbox-list');
+        if (!listEl) return;
 
         try {
             const response = await fetch(`${apiUrl}/genres`);
             if (!response.ok) return;
             const genres = await response.json();
+            const fragment = document.createDocumentFragment();
+
             for (const g of genres) {
-                const opt = document.createElement('option');
-                opt.value = g.id;
-                opt.textContent = g.name;
-                genreSelect.appendChild(opt);
+                const label = document.createElement('label');
+                label.className = 'genre-checkbox-item';
+
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.value = String(g.id);
+                cb.dataset.name = g.name;
+
+                cb.addEventListener('change', () => {
+                    label.classList.toggle('active', cb.checked);
+                    if ((cb.value === ANIMATION_GENRE_ID || cb.value === ANIME_GENRE_ID) && cb.checked) {
+                        const excludeCheckbox = document.getElementById(excludeAnimationId);
+                        if (excludeCheckbox && excludeCheckbox.checked) {
+                            excludeCheckbox.checked = false;
+                            updateExcludeAnimationUi();
+                        }
+                    }
+                    updateGenreTriggerUi();
+                    onGenreChange();
+                });
+
+                const span = document.createElement('span');
+                span.textContent = g.name;
+
+                label.append(cb, span);
+                fragment.appendChild(label);
             }
+
+            listEl.replaceChildren(fragment);
         } catch {
-            // Genre dropdown still works with default "All genres" option.
+            // Genre filter stays functional with default "All genres" state.
         }
     }
 
     function init() {
         const searchInput = document.querySelector('.search-box-large input');
-        const genreSelect = document.getElementById(genreSelectId);
+        const filterEl = document.getElementById(genreFilterId);
+        const excludeCheckbox = document.getElementById(excludeAnimationId);
         const sortSelect = document.getElementById(sortSelectId);
         const yearFromInput = document.getElementById(yearFromId);
         const yearToInput = document.getElementById(yearToId);
         const loadMoreBtn = document.getElementById('loadMoreBtn');
 
         let debounceTimer;
-        function debouncedFetch() {
+        function debouncedFetch(delay = 350) {
             clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => fetchItems(false), 350);
+            debounceTimer = setTimeout(() => fetchItems(false), delay);
         }
 
-        if (searchInput) searchInput.addEventListener('input', debouncedFetch);
-        if (genreSelect) genreSelect.addEventListener('change', () => fetchItems(false));
+        if (filterEl) {
+            const trigger = filterEl.querySelector('.genre-multiselect-trigger');
+            const panel = filterEl.querySelector('.genre-multiselect-panel');
+            const clearBtn = filterEl.querySelector('.genre-clear-btn');
+
+            const closePanel = () => {
+                if (panel) panel.classList.add('is-hidden');
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            };
+
+            if (trigger && panel) {
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isOpen = !panel.classList.contains('is-hidden');
+                    panel.classList.toggle('is-hidden', isOpen);
+                    trigger.setAttribute('aria-expanded', String(!isOpen));
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!filterEl.contains(e.target)) {
+                        closePanel();
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        closePanel();
+                    }
+                });
+            }
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', () => {
+                    const checkboxes = filterEl.querySelectorAll('.genre-checkbox-list input[type="checkbox"]');
+                    for (const cb of checkboxes) {
+                        cb.checked = false;
+                        const lbl = cb.closest('.genre-checkbox-item');
+                        if (lbl) lbl.classList.remove('active');
+                    }
+                    updateGenreTriggerUi();
+                    fetchItems(false);
+                });
+            }
+        }
+
+        if (excludeCheckbox) {
+            excludeCheckbox.addEventListener('change', () => {
+                updateExcludeAnimationUi();
+                if (excludeCheckbox.checked && filterEl) {
+                    let clearedAny = false;
+                    for (const conflictId of [ANIMATION_GENRE_ID, ANIME_GENRE_ID]) {
+                        const conflictCb = filterEl.querySelector(`.genre-checkbox-list input[value="${conflictId}"]`);
+                        if (conflictCb && conflictCb.checked) {
+                            conflictCb.checked = false;
+                            const lbl = conflictCb.closest('.genre-checkbox-item');
+                            if (lbl) lbl.classList.remove('active');
+                            clearedAny = true;
+                        }
+                    }
+                    if (clearedAny) {
+                        updateGenreTriggerUi();
+                    }
+                }
+                fetchItems(false);
+            });
+        }
+
+        if (searchInput) searchInput.addEventListener('input', () => debouncedFetch(350));
         if (sortSelect) sortSelect.addEventListener('change', () => fetchItems(false));
-        if (yearFromInput) yearFromInput.addEventListener('input', debouncedFetch);
-        if (yearToInput) yearToInput.addEventListener('input', debouncedFetch);
+        if (yearFromInput) yearFromInput.addEventListener('input', () => debouncedFetch(350));
+        if (yearToInput) yearToInput.addEventListener('input', () => debouncedFetch(350));
         if (loadMoreBtn) loadMoreBtn.addEventListener('click', () => fetchItems(true));
 
-        loadGenres();
+        loadGenres(() => debouncedFetch(200));
         fetchItems(false);
     }
 

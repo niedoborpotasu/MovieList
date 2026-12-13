@@ -12,7 +12,10 @@ public class TmdbService
 {
     private const string MovieGenresCacheKey = "tmdb_movie_genres";
     private const string TvGenresCacheKey = "tmdb_tv_genres";
+    private const int AnimationGenreId = 16;
+    private const int StandardPageSize = 20;
     private static readonly TimeSpan GenresCacheDuration = TimeSpan.FromHours(12);
+    private static readonly TimeSpan DiscoverPageCacheDuration = TimeSpan.FromMinutes(2);
 
     private static readonly HashSet<string> AllowedMovieSortBy = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -69,6 +72,37 @@ public class TmdbService
             : null;
     }
 
+    private static List<int> ParseGenreIds(int? singleGenreId, string? genreIds, bool excludeAnimation)
+    {
+        var result = new List<int>();
+        var seen = new HashSet<int>();
+
+        void TryAdd(int id)
+        {
+            if (id <= 0) return;
+            if (excludeAnimation && id == AnimationGenreId) return;
+            if (seen.Add(id)) result.Add(id);
+        }
+
+        if (singleGenreId.HasValue)
+        {
+            TryAdd(singleGenreId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(genreIds))
+        {
+            foreach (var part in genreIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (int.TryParse(part, out var parsedId))
+                {
+                    TryAdd(parsedId);
+                }
+            }
+        }
+
+        return result;
+    }
+
     private static int? ParseYear(string? dateString)
     {
         if (string.IsNullOrWhiteSpace(dateString) || dateString.Length < 4)
@@ -97,12 +131,115 @@ public class TmdbService
         return response?.Results ?? new List<TmdbMovieDto>();
     }
 
+    private async Task<T?> GetCachedDiscoverPageAsync<T>(string url)
+    {
+        var cacheKey = $"tmdb_discover:{url}";
+        if (_cache.TryGetValue(cacheKey, out T? cached) && cached != null)
+        {
+            return cached;
+        }
+
+        var result = await GetJsonOrNullAsync<T>(url);
+        if (result != null)
+        {
+            _cache.Set(cacheKey, result, DiscoverPageCacheDuration);
+        }
+
+        return result;
+    }
+
+    private async Task<PagedResultDto<TItem>> FetchFilledDiscoverPageAsync<TResponse, TItem>(
+        string baseUrlWithoutPage,
+        int requestedPage,
+        Func<TResponse, List<TItem>> getResults,
+        Func<TResponse, int> getTotalPages,
+        Func<TItem, int> getItemId,
+        Func<TItem, bool> predicate)
+    {
+        var skipCount = (requestedPage - 1) * StandardPageSize;
+        var neededCount = skipCount + StandardPageSize + 1;
+        var collected = new List<TItem>();
+        var seenIds = new HashSet<int>();
+
+        var tmdbPage = 1;
+        var maxTmdbPages = 500;
+        var maxPagesToScan = Math.Min(500, requestedPage * 3 + 5);
+
+        while (tmdbPage <= maxTmdbPages && tmdbPage <= maxPagesToScan && collected.Count < neededCount)
+        {
+            var pageUrl = $"{baseUrlWithoutPage}&page={tmdbPage}";
+            var pageResponse = await GetCachedDiscoverPageAsync<TResponse>(pageUrl);
+            if (pageResponse == null)
+            {
+                break;
+            }
+
+            maxTmdbPages = Math.Min(Math.Max(1, getTotalPages(pageResponse)), 500);
+            var rawItems = getResults(pageResponse);
+            if (rawItems.Count == 0)
+            {
+                break;
+            }
+
+            foreach (var item in rawItems)
+            {
+                if (predicate(item) && seenIds.Add(getItemId(item)))
+                {
+                    collected.Add(item);
+                    if (collected.Count >= neededCount)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            tmdbPage++;
+        }
+
+        var pageResults = collected.Skip(skipCount).Take(StandardPageSize).ToList();
+        var hasMore = collected.Count > skipCount + StandardPageSize;
+
+        return new PagedResultDto<TItem>
+        {
+            Page = requestedPage,
+            TotalPages = hasMore ? requestedPage + 1 : requestedPage,
+            TotalResults = hasMore ? (requestedPage + 1) * StandardPageSize : skipCount + pageResults.Count,
+            Results = pageResults
+        };
+    }
+
     public async Task<PagedResultDto<TmdbMovieDto>> GetMoviesAsync(MovieFilterDto filter)
     {
         var page = Math.Clamp(filter.Page ?? 1, 1, 500);
         var sortBy = SanitizeSortBy(filter.SortBy, AllowedMovieSortBy);
         var originalLanguage = SanitizeLanguage(filter.OriginalLanguage);
+        var selectedGenreIds = ParseGenreIds(filter.GenreId, filter.GenreIds, filter.ExcludeAnimation);
         var isSearch = !string.IsNullOrWhiteSpace(filter.Query);
+
+        if (!isSearch && filter.ExcludeJapaneseAnimation)
+        {
+            var baseUrl = $"discover/movie?sort_by={sortBy}";
+            if (filter.YearFrom.HasValue) baseUrl += $"&primary_release_date.gte={filter.YearFrom.Value}-01-01";
+            if (filter.YearTo.HasValue) baseUrl += $"&primary_release_date.lte={filter.YearTo.Value}-12-31";
+            if (!filter.YearFrom.HasValue && !filter.YearTo.HasValue && filter.Year is int movieYear)
+            {
+                baseUrl += $"&primary_release_year={movieYear}";
+            }
+            if (selectedGenreIds.Count > 0) baseUrl += $"&with_genres={string.Join(",", selectedGenreIds)}";
+            if (filter.ExcludeAnimation) baseUrl += $"&without_genres={AnimationGenreId}";
+            if (originalLanguage != null) baseUrl += $"&with_original_language={originalLanguage}";
+            if (filter.MinVotes.HasValue && filter.MinVotes.Value > 0) baseUrl += $"&vote_count.gte={filter.MinVotes.Value}";
+
+            return await FetchFilledDiscoverPageAsync<TmdbResponseDto, TmdbMovieDto>(
+                baseUrl,
+                page,
+                r => r.Results ?? new List<TmdbMovieDto>(),
+                r => r.TotalPages,
+                m => m.Id,
+                m => !(m.GenreIds.Contains(AnimationGenreId) &&
+                       string.Equals(m.OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase)));
+        }
+
         string url;
 
         if (isSearch)
@@ -136,9 +273,14 @@ public class TmdbService
                 url += $"&primary_release_year={movieYear}";
             }
 
-            if (filter.GenreId.HasValue)
+            if (selectedGenreIds.Count > 0)
             {
-                url += $"&with_genres={filter.GenreId.Value}";
+                url += $"&with_genres={string.Join(",", selectedGenreIds)}";
+            }
+
+            if (filter.ExcludeAnimation)
+            {
+                url += $"&without_genres={AnimationGenreId}";
             }
 
             if (originalLanguage != null)
@@ -157,7 +299,15 @@ public class TmdbService
 
         if (isSearch)
         {
-            results = ApplyMovieSearchFilters(results, filter, originalLanguage, sortBy);
+            results = ApplyMovieSearchFilters(results, filter, selectedGenreIds, originalLanguage, sortBy);
+        }
+
+        if (filter.ExcludeJapaneseAnimation)
+        {
+            results = results
+                .Where(m => !(m.GenreIds.Contains(AnimationGenreId) &&
+                              string.Equals(m.OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
         }
 
         return new PagedResultDto<TmdbMovieDto>
@@ -172,14 +322,20 @@ public class TmdbService
     private static List<TmdbMovieDto> ApplyMovieSearchFilters(
         List<TmdbMovieDto> items,
         MovieFilterDto filter,
+        List<int> selectedGenreIds,
         string? originalLanguage,
         string sortBy)
     {
         IEnumerable<TmdbMovieDto> query = items;
 
-        if (filter.GenreId.HasValue)
+        if (selectedGenreIds.Count > 0)
         {
-            query = query.Where(m => m.GenreIds.Contains(filter.GenreId.Value));
+            query = query.Where(m => selectedGenreIds.All(id => m.GenreIds.Contains(id)));
+        }
+
+        if (filter.ExcludeAnimation)
+        {
+            query = query.Where(m => !m.GenreIds.Contains(AnimationGenreId));
         }
 
         if (originalLanguage != null)
@@ -227,7 +383,33 @@ public class TmdbService
         var page = Math.Clamp(filter.Page ?? 1, 1, 500);
         var sortBy = SanitizeSortBy(filter.SortBy, AllowedTvSortBy);
         var originalLanguage = SanitizeLanguage(filter.OriginalLanguage);
+        var selectedGenreIds = ParseGenreIds(filter.GenreId, filter.GenreIds, filter.ExcludeAnimation);
         var isSearch = !string.IsNullOrWhiteSpace(filter.Query);
+
+        if (!isSearch && filter.ExcludeJapaneseAnimation)
+        {
+            var baseUrl = $"discover/tv?sort_by={sortBy}";
+            if (filter.YearFrom.HasValue) baseUrl += $"&first_air_date.gte={filter.YearFrom.Value}-01-01";
+            if (filter.YearTo.HasValue) baseUrl += $"&first_air_date.lte={filter.YearTo.Value}-12-31";
+            if (!filter.YearFrom.HasValue && !filter.YearTo.HasValue && filter.Year is int tvYear)
+            {
+                baseUrl += $"&first_air_date_year={tvYear}";
+            }
+            if (selectedGenreIds.Count > 0) baseUrl += $"&with_genres={string.Join(",", selectedGenreIds)}";
+            if (filter.ExcludeAnimation) baseUrl += $"&without_genres={AnimationGenreId}";
+            if (originalLanguage != null) baseUrl += $"&with_original_language={originalLanguage}";
+            if (filter.MinVotes.HasValue && filter.MinVotes.Value > 0) baseUrl += $"&vote_count.gte={filter.MinVotes.Value}";
+
+            return await FetchFilledDiscoverPageAsync<TmdbTvResponseDto, TmdbTvDto>(
+                baseUrl,
+                page,
+                r => r.Results ?? new List<TmdbTvDto>(),
+                r => r.TotalPages,
+                s => s.Id,
+                s => !(s.GenreIds.Contains(AnimationGenreId) &&
+                       string.Equals(s.OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase)));
+        }
+
         string url;
 
         if (isSearch)
@@ -261,9 +443,14 @@ public class TmdbService
                 url += $"&first_air_date_year={tvYear}";
             }
 
-            if (filter.GenreId.HasValue)
+            if (selectedGenreIds.Count > 0)
             {
-                url += $"&with_genres={filter.GenreId.Value}";
+                url += $"&with_genres={string.Join(",", selectedGenreIds)}";
+            }
+
+            if (filter.ExcludeAnimation)
+            {
+                url += $"&without_genres={AnimationGenreId}";
             }
 
             if (originalLanguage != null)
@@ -282,7 +469,15 @@ public class TmdbService
 
         if (isSearch)
         {
-            results = ApplyTvSearchFilters(results, filter, originalLanguage, sortBy);
+            results = ApplyTvSearchFilters(results, filter, selectedGenreIds, originalLanguage, sortBy);
+        }
+
+        if (filter.ExcludeJapaneseAnimation)
+        {
+            results = results
+                .Where(s => !(s.GenreIds.Contains(AnimationGenreId) &&
+                              string.Equals(s.OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
         }
 
         return new PagedResultDto<TmdbTvDto>
@@ -297,14 +492,20 @@ public class TmdbService
     private static List<TmdbTvDto> ApplyTvSearchFilters(
         List<TmdbTvDto> items,
         SeriesFilterDto filter,
+        List<int> selectedGenreIds,
         string? originalLanguage,
         string sortBy)
     {
         IEnumerable<TmdbTvDto> query = items;
 
-        if (filter.GenreId.HasValue)
+        if (selectedGenreIds.Count > 0)
         {
-            query = query.Where(s => s.GenreIds.Contains(filter.GenreId.Value));
+            query = query.Where(s => selectedGenreIds.All(id => s.GenreIds.Contains(id)));
+        }
+
+        if (filter.ExcludeAnimation)
+        {
+            query = query.Where(s => !s.GenreIds.Contains(AnimationGenreId));
         }
 
         if (originalLanguage != null)

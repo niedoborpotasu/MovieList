@@ -177,27 +177,37 @@ public class RankingController : ControllerBase
         }
     }
 
+    private const int AnimationGenreId = 16;
+
     private static bool HasValidPosterUrl(string? poster) =>
         !string.IsNullOrWhiteSpace(poster) &&
         (poster.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
          poster.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
 
-    private async Task<string?> TryResolveTmdbPosterAsync(int tmdbId, MediaType mediaType)
+    private async Task<(string? Poster, bool IsAnimation, string? OriginalLanguage)?> TryResolveTmdbMetadataAsync(
+        int tmdbId,
+        MediaType mediaType)
     {
         try
         {
             if (mediaType == MediaType.Series)
             {
                 var show = await _tmdbService.GetTvShowDetailsAsync(tmdbId);
-                return !string.IsNullOrWhiteSpace(show?.PosterPath)
+                if (show == null) return null;
+                var poster = !string.IsNullOrWhiteSpace(show.PosterPath)
                     ? $"https://image.tmdb.org/t/p/w500{show.PosterPath}"
                     : null;
+                var isAnim = show.Genres.Any(g => g.Id == AnimationGenreId);
+                return (poster, isAnim, show.OriginalLanguage);
             }
 
             var movie = await _tmdbService.GetMovieDetailsAsync(tmdbId);
-            return !string.IsNullOrWhiteSpace(movie?.PosterPath)
+            if (movie == null) return null;
+            var moviePoster = !string.IsNullOrWhiteSpace(movie.PosterPath)
                 ? $"https://image.tmdb.org/t/p/w500{movie.PosterPath}"
                 : null;
+            var isMovieAnim = movie.Genres.Any(g => g.Id == AnimationGenreId);
+            return (moviePoster, isMovieAnim, movie.OriginalLanguage);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -218,26 +228,38 @@ public class RankingController : ControllerBase
             .Where(u => u.UserId == currentUserId)
             .ToListAsync();
 
-        var repairedAnyPoster = false;
+        var updatedMetadata = false;
         foreach (var entry in userItems)
         {
             if (entry.MediaItem != null
                 && entry.MediaItem.TmdbId.HasValue
-                && !HasValidPosterUrl(entry.MediaItem.Poster))
+                && (!HasValidPosterUrl(entry.MediaItem.Poster) || string.IsNullOrWhiteSpace(entry.MediaItem.OriginalLanguage)))
             {
-                var resolvedPoster = await TryResolveTmdbPosterAsync(
+                var meta = await TryResolveTmdbMetadataAsync(
                     entry.MediaItem.TmdbId.Value,
                     entry.MediaItem.MediaType);
 
-                if (HasValidPosterUrl(resolvedPoster))
+                if (meta != null)
                 {
-                    entry.MediaItem.Poster = resolvedPoster;
-                    repairedAnyPoster = true;
+                    if (!HasValidPosterUrl(entry.MediaItem.Poster) && HasValidPosterUrl(meta.Value.Poster))
+                    {
+                        entry.MediaItem.Poster = meta.Value.Poster;
+                        updatedMetadata = true;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(entry.MediaItem.OriginalLanguage))
+                    {
+                        entry.MediaItem.IsAnimation = meta.Value.IsAnimation;
+                        entry.MediaItem.OriginalLanguage = string.IsNullOrWhiteSpace(meta.Value.OriginalLanguage)
+                            ? "unknown"
+                            : meta.Value.OriginalLanguage.Trim().ToLowerInvariant();
+                        updatedMetadata = true;
+                    }
                 }
             }
         }
 
-        if (repairedAnyPoster)
+        if (updatedMetadata)
         {
             await _context.SaveChangesAsync();
         }
@@ -253,7 +275,8 @@ public class RankingController : ControllerBase
             WatchStatus = FormatWatchStatus(u.WatchStatus),
             Rating = u.Rating,
             Review = u.Review,
-            MediaType = u.MediaItem != null ? u.MediaItem.MediaType.ToString() : "Movie"
+            MediaType = u.MediaItem != null ? u.MediaItem.MediaType.ToString() : "Movie",
+            Category = u.MediaItem != null ? u.MediaItem.GetCategory() : "Movie"
         }).ToList();
 
         await AttachSeriesBreakdownsAsync(currentUserId, items);
@@ -275,33 +298,32 @@ public class RankingController : ControllerBase
 
         var parsedMediaType = ParseMediaType(mediaType);
 
-        var item = await _context.UserMediaItems
+        var entry = await _context.UserMediaItems
             .Include(u => u.MediaItem)
-            .Where(u => u.UserId == currentUserId
+            .FirstOrDefaultAsync(u => u.UserId == currentUserId
                 && u.MediaItem != null
                 && u.MediaItem.TmdbId == tmdbId
-                && u.MediaItem.MediaType == parsedMediaType)
-            .Select(u => new RankingItemDto
-            {
-                Id = u.Id,
-                MediaItemId = u.MediaItemId,
-                TmdbId = u.MediaItem.TmdbId,
-                Title = u.MediaItem.Title,
-                Poster = u.MediaItem.Poster,
-                Year = u.MediaItem.Year,
-                WatchStatus = FormatWatchStatus(u.WatchStatus),
-                Rating = u.Rating,
-                Review = u.Review,
-                MediaType = u.MediaItem.MediaType.ToString()
-            })
-            .FirstOrDefaultAsync();
+                && u.MediaItem.MediaType == parsedMediaType);
 
-        if (item == null)
+        if (entry == null || entry.MediaItem == null)
         {
             return NoContent();
         }
 
-        return Ok(item);
+        return Ok(new RankingItemDto
+        {
+            Id = entry.Id,
+            MediaItemId = entry.MediaItemId,
+            TmdbId = entry.MediaItem.TmdbId,
+            Title = entry.MediaItem.Title,
+            Poster = entry.MediaItem.Poster,
+            Year = entry.MediaItem.Year,
+            WatchStatus = FormatWatchStatus(entry.WatchStatus),
+            Rating = entry.Rating,
+            Review = entry.Review,
+            MediaType = entry.MediaItem.MediaType.ToString(),
+            Category = entry.MediaItem.GetCategory()
+        });
     }
 
     [HttpPost]
@@ -354,17 +376,37 @@ public class RankingController : ControllerBase
             media = await _context.MediaItems
                 .FirstOrDefaultAsync(m => m.TmdbId == tmdbId && m.MediaType == parsedMediaType);
 
-            if (media != null && !HasValidPosterUrl(media.Poster))
+            if (media != null && (!HasValidPosterUrl(media.Poster) || string.IsNullOrWhiteSpace(media.OriginalLanguage)))
             {
-                var repairedPoster = await TryResolveTmdbPosterAsync(tmdbId, parsedMediaType);
-                if (!HasValidPosterUrl(repairedPoster) && HasValidPosterUrl(dto.Poster))
+                var meta = await TryResolveTmdbMetadataAsync(tmdbId, parsedMediaType);
+                var needsSave = false;
+
+                if (!HasValidPosterUrl(media.Poster))
                 {
-                    repairedPoster = dto.Poster;
+                    var repairedPoster = meta?.Poster;
+                    if (!HasValidPosterUrl(repairedPoster) && HasValidPosterUrl(dto.Poster))
+                    {
+                        repairedPoster = dto.Poster;
+                    }
+
+                    if (HasValidPosterUrl(repairedPoster))
+                    {
+                        media.Poster = repairedPoster;
+                        needsSave = true;
+                    }
                 }
 
-                if (HasValidPosterUrl(repairedPoster))
+                if (string.IsNullOrWhiteSpace(media.OriginalLanguage) && meta != null)
                 {
-                    media.Poster = repairedPoster;
+                    media.IsAnimation = meta.Value.IsAnimation;
+                    media.OriginalLanguage = string.IsNullOrWhiteSpace(meta.Value.OriginalLanguage)
+                        ? "unknown"
+                        : meta.Value.OriginalLanguage.Trim().ToLowerInvariant();
+                    needsSave = true;
+                }
+
+                if (needsSave)
+                {
                     await _context.SaveChangesAsync();
                 }
             }
@@ -373,6 +415,8 @@ public class RankingController : ControllerBase
                 string? resolvedTitle = null;
                 string? resolvedPoster = null;
                 int? resolvedYear = null;
+                var resolvedIsAnimation = false;
+                string? resolvedLanguage = null;
 
                 try
                 {
@@ -388,6 +432,10 @@ public class RankingController : ControllerBase
                             ? $"https://image.tmdb.org/t/p/w500{show.PosterPath}"
                             : null;
                         resolvedYear = ParseYear(show.FirstAirDate);
+                        resolvedIsAnimation = show.Genres.Any(g => g.Id == AnimationGenreId);
+                        resolvedLanguage = string.IsNullOrWhiteSpace(show.OriginalLanguage)
+                            ? "unknown"
+                            : show.OriginalLanguage.Trim().ToLowerInvariant();
                     }
                     else
                     {
@@ -401,6 +449,10 @@ public class RankingController : ControllerBase
                             ? $"https://image.tmdb.org/t/p/w500{movie.PosterPath}"
                             : null;
                         resolvedYear = ParseYear(movie.ReleaseDate);
+                        resolvedIsAnimation = movie.Genres.Any(g => g.Id == AnimationGenreId);
+                        resolvedLanguage = string.IsNullOrWhiteSpace(movie.OriginalLanguage)
+                            ? "unknown"
+                            : movie.OriginalLanguage.Trim().ToLowerInvariant();
                     }
                 }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -436,6 +488,11 @@ public class RankingController : ControllerBase
                     {
                         media.Poster = finalPoster;
                     }
+                    if (!string.IsNullOrWhiteSpace(resolvedLanguage))
+                    {
+                        media.IsAnimation = resolvedIsAnimation;
+                        media.OriginalLanguage = resolvedLanguage;
+                    }
                 }
                 else
                 {
@@ -445,7 +502,9 @@ public class RankingController : ControllerBase
                         Title = finalTitle,
                         Poster = finalPoster,
                         Year = finalYear,
-                        MediaType = parsedMediaType
+                        MediaType = parsedMediaType,
+                        IsAnimation = resolvedIsAnimation,
+                        OriginalLanguage = resolvedLanguage
                     };
                     _context.MediaItems.Add(media);
                 }
@@ -488,7 +547,9 @@ public class RankingController : ControllerBase
         var userMedia = await _context.UserMediaItems
             .FirstOrDefaultAsync(u => u.UserId == currentUserId && u.MediaItemId == media.Id);
 
-        var normalizedRating = dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : (double?)null;
+        var normalizedRating = parsedStatus == WatchStatus.Planning
+            ? (double?)null
+            : (dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : (double?)null);
         var shouldSetWatchedAt = parsedStatus is WatchStatus.Watching or WatchStatus.Completed;
 
         if (userMedia == null)
@@ -542,7 +603,8 @@ public class RankingController : ControllerBase
             WatchStatus = FormatWatchStatus(userMedia.WatchStatus),
             Rating = userMedia.Rating,
             Review = userMedia.Review,
-            MediaType = media.MediaType.ToString()
+            MediaType = media.MediaType.ToString(),
+            Category = media.GetCategory()
         };
 
         return Ok(result);
@@ -588,7 +650,9 @@ public class RankingController : ControllerBase
         }
 
         userMedia.WatchStatus = parsedStatus;
-        userMedia.Rating = dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : null;
+        userMedia.Rating = parsedStatus == WatchStatus.Planning
+            ? null
+            : (dto.Rating.HasValue ? Math.Round(dto.Rating.Value, 1) : null);
         userMedia.Review = string.IsNullOrWhiteSpace(dto.Review) ? null : dto.Review.Trim();
 
         if (parsedStatus is WatchStatus.Watching or WatchStatus.Completed && userMedia.WatchedAt == null)
@@ -613,7 +677,8 @@ public class RankingController : ControllerBase
             WatchStatus = FormatWatchStatus(userMedia.WatchStatus),
             Rating = userMedia.Rating,
             Review = userMedia.Review,
-            MediaType = userMedia.MediaItem != null ? userMedia.MediaItem.MediaType.ToString() : "Movie"
+            MediaType = userMedia.MediaItem != null ? userMedia.MediaItem.MediaType.ToString() : "Movie",
+            Category = userMedia.MediaItem != null ? userMedia.MediaItem.GetCategory() : "Movie"
         };
 
         await AttachSeriesBreakdownsAsync(userMedia.UserId, new List<RankingItemDto> { result });

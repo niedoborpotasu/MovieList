@@ -417,9 +417,12 @@ public class FriendsController : ControllerBase
 
         if (canView)
         {
-            ranking = await _context.UserMediaItems
+            var targetEntries = await _context.UserMediaItems
                 .Include(u => u.MediaItem)
                 .Where(u => u.UserId == targetUserId)
+                .ToListAsync();
+
+            ranking = targetEntries
                 .Select(u => new RankingItemDto
                 {
                     Id = u.Id,
@@ -431,9 +434,10 @@ public class FriendsController : ControllerBase
                     WatchStatus = FormatWatchStatus(u.WatchStatus),
                     Rating = u.Rating,
                     Review = u.Review,
-                    MediaType = u.MediaItem != null ? u.MediaItem.MediaType.ToString() : "Movie"
+                    MediaType = u.MediaItem != null ? u.MediaItem.MediaType.ToString() : "Movie",
+                    Category = u.MediaItem != null ? u.MediaItem.GetCategory() : "Movie"
                 })
-                .ToListAsync();
+                .ToList();
 
             if (!isOwnProfile && ranking.Count > 0)
             {

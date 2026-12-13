@@ -524,6 +524,22 @@ function showDetailsError(message, buttonText = 'Back to series', buttonHref = '
     }
 }
 
+function syncRatingInputWithStatus() {
+    const statusSelect = document.getElementById('rankingStatusSelect');
+    const ratingInput = document.getElementById('rankingRatingInput');
+    if (!statusSelect || !ratingInput) return;
+
+    const isToWatch = statusSelect.value.trim().toLowerCase() === 'to watch';
+    if (isToWatch) {
+        ratingInput.value = '';
+        ratingInput.disabled = true;
+        ratingInput.placeholder = 'Watch first';
+    } else {
+        ratingInput.disabled = false;
+        ratingInput.placeholder = '1 - 10';
+    }
+}
+
 function applyUserRankingState(rankingItem) {
     const summaryEl = document.getElementById('userRankingSummary');
     const statusSelect = document.getElementById('rankingStatusSelect');
@@ -533,6 +549,7 @@ function applyUserRankingState(rankingItem) {
     if (!rankingItem) {
         if (summaryEl) summaryEl.classList.add('is-hidden');
         if (addBtn) addBtn.textContent = '+ Add to my ranking';
+        syncRatingInputWithStatus();
         return;
     }
 
@@ -548,6 +565,8 @@ function applyUserRankingState(rankingItem) {
     if (ratingInput) {
         ratingInput.value = (rankingItem.rating !== null && rankingItem.rating !== undefined) ? rankingItem.rating : '';
     }
+
+    syncRatingInputWithStatus();
 
     if (addBtn) {
         addBtn.textContent = 'Update ranking';
@@ -618,6 +637,11 @@ function initAddToRanking() {
 
     if (!addBtn) return;
 
+    if (statusSelect) {
+        statusSelect.addEventListener('change', syncRatingInputWithStatus);
+    }
+    syncRatingInputWithStatus();
+
     addBtn.addEventListener('click', async () => {
         if (!currentSeries) return;
 
@@ -631,9 +655,10 @@ function initAddToRanking() {
         }
 
         const selectedStatus = statusSelect ? statusSelect.value : 'To Watch';
+        const isToWatch = selectedStatus.trim().toLowerCase() === 'to watch';
         let parsedRating = null;
 
-        if (ratingInput && ratingInput.value.trim() !== '') {
+        if (!isToWatch && ratingInput && ratingInput.value.trim() !== '') {
             const val = parseFloat(ratingInput.value.trim());
             if (isNaN(val) || val < 1 || val > 10) {
                 showRankingStatus('Rating must be between 1 and 10.', true);

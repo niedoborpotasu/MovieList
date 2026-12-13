@@ -10,5 +10,23 @@ public class MediaItem
     public string? Description { get; set; }
     public double? Rating { get; set; }
     public MediaType MediaType { get; set; }
+    public bool IsAnimation { get; set; }
+    public string? OriginalLanguage { get; set; }
     public double? Popularity { get; set; }
+
+    public string GetCategory()
+    {
+        var isJapanese = string.Equals(OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase);
+        if (IsAnimation && isJapanese)
+        {
+            return "Anime";
+        }
+
+        if (IsAnimation)
+        {
+            return MediaType == MediaType.Series ? "Animated Series" : "Animated Movie";
+        }
+
+        return MediaType == MediaType.Series ? "Series" : "Movie";
+    }
 }

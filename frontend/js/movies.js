@@ -6,7 +6,8 @@ import { initBrowsePage } from './cards.js';
 initBrowsePage({
     apiUrl: API_ENDPOINTS.movies,
     mediaType: 'movie',
-    genreSelectId: 'movieGenreSelect',
+    genreFilterId: 'movieGenreFilter',
+    excludeAnimationId: 'movieExcludeAnimation',
     sortSelectId: 'movieSortSelect',
     yearFromId: 'yearFrom',
     yearToId: 'yearTo',

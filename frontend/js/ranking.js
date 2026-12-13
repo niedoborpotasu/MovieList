@@ -5,12 +5,45 @@ import { showConfirmModal } from './confirm-modal.js';
 
 const RANKING_API_URL = API_ENDPOINTS.ranking;
 const MAX_REVIEW_LENGTH = 200;
+const CATEGORY_ORDER = [
+    { key: 'Movie', label: 'Movies' },
+    { key: 'Series', label: 'Series' },
+    { key: 'Animated Movie', label: 'Animated Movies' },
+    { key: 'Animated Series', label: 'Animated Series' },
+    { key: 'Anime', label: 'Anime' }
+];
 
 let rankingItems = [];
+let selectedCategory = '';
 let currentEditingItemId = null;
 let lastFocusedElement = null;
 let isReadOnlyMode = false;
 let lockedRankingMessage = null;
+
+function getItemCategory(item) {
+    if (item && item.category) return item.category;
+    return (item && item.mediaType && item.mediaType.toLowerCase() === 'series') ? 'Series' : 'Movie';
+}
+
+function updateCategoryTabCounts() {
+    const tabsEl = document.getElementById('rankingCategoryTabs');
+    if (!tabsEl) return;
+
+    const counts = new Map();
+    for (const item of rankingItems) {
+        const cat = getItemCategory(item);
+        counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
+
+    const buttons = tabsEl.querySelectorAll('.ranking-cat-btn');
+    for (const btn of buttons) {
+        const cat = btn.dataset.category || '';
+        const countEl = btn.querySelector('.ranking-cat-count');
+        const count = cat === '' ? rankingItems.length : (counts.get(cat) || 0);
+        if (countEl) countEl.textContent = String(count);
+        btn.classList.toggle('active', cat === selectedCategory);
+    }
+}
 
 export function getRequestedProfileId() {
     const params = new URLSearchParams(window.location.search);
@@ -200,10 +233,12 @@ function createUserMovieCard(item) {
     const ratingDisplay = (item.rating !== null && item.rating !== undefined) ? item.rating : 'N/A';
     const template = document.getElementById('userMovieCardTemplate');
     const mediaType = item.mediaType || 'Movie';
+    const category = getItemCategory(item);
 
     const card = template.content.firstElementChild.cloneNode(true);
     card.dataset.rankingId = item.id;
     card.dataset.mediaType = mediaType;
+    card.dataset.category = category;
     card.dataset.review = item.review || '';
     if (item.mediaItemId) {
         card.dataset.mediaId = item.mediaItemId;
@@ -228,7 +263,11 @@ function createUserMovieCard(item) {
     }
 
     if (titleEl) titleEl.textContent = item.title || '';
-    if (typeBadgeEl) typeBadgeEl.textContent = mediaType;
+    if (typeBadgeEl) {
+        typeBadgeEl.textContent = category;
+        typeBadgeEl.classList.toggle('is-anime', category === 'Anime');
+        typeBadgeEl.classList.toggle('is-animated', category === 'Animated Movie' || category === 'Animated Series');
+    }
     if (statusEl) statusEl.textContent = item.watchStatus || '';
     if (ratingEl) ratingEl.textContent = `${ratingDisplay}/10`;
 
@@ -276,11 +315,13 @@ function renderFilteredRanking() {
 
     if (lockedRankingMessage) {
         if (filterPanel) filterPanel.classList.add('is-hidden');
+        grid.classList.remove('is-grouped');
         showGridMessage(grid, lockedRankingMessage);
         return;
     }
 
     if (filterPanel) filterPanel.classList.remove('is-hidden');
+    updateCategoryTabCounts();
 
     const checkboxes = document.querySelectorAll('.status-filters input[name="status"]');
     const checkedValues = [];
@@ -295,7 +336,17 @@ function renderFilteredRanking() {
         }
     }
 
+    const groupToggle = document.getElementById('rankingGroupByCategory');
+    const groupPill = groupToggle ? groupToggle.closest('.ranking-group-toggle') : null;
+    if (groupToggle && groupPill) {
+        const isSingleCategory = selectedCategory !== '';
+        groupToggle.disabled = isSingleCategory;
+        groupPill.classList.toggle('is-disabled', isSingleCategory);
+        groupPill.classList.toggle('active', !isSingleCategory && groupToggle.checked);
+    }
+
     if (rankingItems.length === 0) {
+        grid.classList.remove('is-grouped');
         showGridMessage(
             grid,
             isReadOnlyMode
@@ -312,10 +363,7 @@ function renderFilteredRanking() {
     const ratingVal = ratingSelect && ratingSelect.value ? parseInt(ratingSelect.value, 10) : null;
 
     const sortSelect = document.getElementById('rankingSort');
-    const sortVal = sortSelect ? sortSelect.value : '';
-
-    const typeSelect = document.getElementById('rankingTypeFilter');
-    const typeVal = typeSelect ? typeSelect.value.toLowerCase().trim() : '';
+    const sortVal = sortSelect ? sortSelect.value : 'rating-desc';
 
     const filtered = rankingItems.filter((item) => {
         const statusLower = (item.watchStatus || '').toLowerCase().trim();
@@ -330,32 +378,82 @@ function renderFilteredRanking() {
         const ratingNum = (item.rating !== null && item.rating !== undefined) ? Number(item.rating) : 0;
         const ratingMatches = ratingVal === null || ratingNum >= ratingVal;
 
-        const itemType = (item.mediaType || 'Movie').toLowerCase().trim();
-        const typeMatches = !typeVal || itemType === typeVal;
+        const itemCategory = getItemCategory(item);
+        const categoryMatches = !selectedCategory || itemCategory === selectedCategory;
 
-        return statusMatches && searchMatches && ratingMatches && typeMatches;
+        return statusMatches && searchMatches && ratingMatches && categoryMatches;
     });
 
     if (sortVal) {
         filtered.sort((a, b) => {
-            const numA = (a.rating !== null && a.rating !== undefined) ? Number(a.rating) : 0;
-            const numB = (b.rating !== null && b.rating !== undefined) ? Number(b.rating) : 0;
+            const hasA = a.rating !== null && a.rating !== undefined;
+            const hasB = b.rating !== null && b.rating !== undefined;
+            const numA = hasA ? Number(a.rating) : -1;
+            const numB = hasB ? Number(b.rating) : -1;
             const titleA = (a.title || '').toLowerCase();
             const titleB = (b.title || '').toLowerCase();
+            const yearA = a.year ? Number(a.year) : 0;
+            const yearB = b.year ? Number(b.year) : 0;
 
-            if (sortVal === 'rating-desc') return numB - numA;
-            if (sortVal === 'rating-asc') return numA - numB;
+            if (sortVal === 'rating-desc') return numB - numA || titleA.localeCompare(titleB);
+            if (sortVal === 'rating-asc') {
+                const ascA = hasA ? numA : 999;
+                const ascB = hasB ? numB : 999;
+                return ascA - ascB || titleA.localeCompare(titleB);
+            }
             if (sortVal === 'title-asc') return titleA.localeCompare(titleB);
             if (sortVal === 'title-desc') return titleB.localeCompare(titleA);
+            if (sortVal === 'year-desc') return yearB - yearA || titleA.localeCompare(titleB);
+            if (sortVal === 'year-asc') {
+                const ascYearA = yearA || 9999;
+                const ascYearB = yearB || 9999;
+                return ascYearA - ascYearB || titleA.localeCompare(titleB);
+            }
             return 0;
         });
     }
 
     if (filtered.length === 0) {
+        grid.classList.remove('is-grouped');
         showGridMessage(grid, 'No titles match your current filters.');
         return;
     }
 
+    const shouldGroup = Boolean(groupToggle && groupToggle.checked && selectedCategory === '');
+    if (shouldGroup) {
+        grid.classList.add('is-grouped');
+        const sections = [];
+        for (const catDef of CATEGORY_ORDER) {
+            const groupItems = filtered.filter((item) => getItemCategory(item) === catDef.key);
+            if (groupItems.length === 0) continue;
+
+            const section = document.createElement('div');
+            section.className = 'ranking-category-group';
+
+            const header = document.createElement('div');
+            header.className = 'ranking-group-header';
+
+            const title = document.createElement('h3');
+            title.textContent = catDef.label;
+
+            const countBadge = document.createElement('span');
+            countBadge.className = 'ranking-group-count';
+            countBadge.textContent = String(groupItems.length);
+
+            header.append(title, countBadge);
+
+            const groupGrid = document.createElement('div');
+            groupGrid.className = 'ranking-group-grid';
+            groupGrid.append(...groupItems.map(createUserMovieCard));
+
+            section.append(header, groupGrid);
+            sections.push(section);
+        }
+        grid.replaceChildren(...sections);
+        return;
+    }
+
+    grid.classList.remove('is-grouped');
     const cards = filtered.map(createUserMovieCard);
     grid.replaceChildren(...cards);
 }
@@ -402,6 +500,22 @@ async function loadUserRanking() {
     }
 }
 
+function syncModalRatingState() {
+    const modalStatusSelect = document.getElementById('modalStatusSelect');
+    const modalRatingInput = document.getElementById('modalRatingInput');
+    if (!modalStatusSelect || !modalRatingInput) return;
+
+    const isToWatch = modalStatusSelect.value.trim().toLowerCase() === 'to watch';
+    if (isToWatch) {
+        modalRatingInput.value = '';
+        modalRatingInput.disabled = true;
+        modalRatingInput.placeholder = 'Not available for To Watch';
+    } else {
+        modalRatingInput.disabled = false;
+        modalRatingInput.placeholder = '1 - 10 (optional)';
+    }
+}
+
 function openEditModal(itemId) {
     if (isReadOnlyMode) return;
     const item = rankingItems.find((x) => x.id === itemId);
@@ -444,6 +558,8 @@ function openEditModal(itemId) {
             }
         }
     }
+
+    syncModalRatingState();
 
     if (modalBackdrop) {
         modalBackdrop.classList.add('is-open');
@@ -488,7 +604,8 @@ async function saveModalChanges() {
     const modalReviewInput = document.getElementById('modalReviewInput');
 
     const newStatus = modalStatusSelect ? modalStatusSelect.value : 'Watching';
-    const rawRating = modalRatingInput ? modalRatingInput.value.trim() : '';
+    const isToWatch = newStatus.trim().toLowerCase() === 'to watch';
+    const rawRating = (!isToWatch && modalRatingInput) ? modalRatingInput.value.trim() : '';
     let newRating = null;
 
     if (rawRating !== '') {
@@ -589,9 +706,20 @@ function initRankingPage() {
         searchInput.addEventListener('input', renderFilteredRanking);
     }
 
-    const typeSelect = document.getElementById('rankingTypeFilter');
-    if (typeSelect) {
-        typeSelect.addEventListener('change', renderFilteredRanking);
+    const categoryTabs = document.getElementById('rankingCategoryTabs');
+    if (categoryTabs) {
+        const catButtons = categoryTabs.querySelectorAll('.ranking-cat-btn');
+        for (const btn of catButtons) {
+            btn.addEventListener('click', () => {
+                selectedCategory = btn.dataset.category || '';
+                renderFilteredRanking();
+            });
+        }
+    }
+
+    const groupToggle = document.getElementById('rankingGroupByCategory');
+    if (groupToggle) {
+        groupToggle.addEventListener('change', renderFilteredRanking);
     }
 
     const ratingSelect = document.getElementById('rankingRatingFilter');
@@ -623,6 +751,11 @@ function initRankingPage() {
         const modalReviewInput = modalBackdrop.querySelector('#modalReviewInput');
         if (modalReviewInput) {
             modalReviewInput.addEventListener('input', updateReviewCounter);
+        }
+
+        const modalStatusSelect = modalBackdrop.querySelector('#modalStatusSelect');
+        if (modalStatusSelect) {
+            modalStatusSelect.addEventListener('change', syncModalRatingState);
         }
 
         modalBackdrop.addEventListener('click', (e) => {

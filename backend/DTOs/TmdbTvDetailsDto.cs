@@ -34,6 +34,9 @@ public class TmdbTvDetailsDto
     [JsonPropertyName("status")]
     public string? Status { get; set; }
 
+    [JsonPropertyName("original_language")]
+    public string? OriginalLanguage { get; set; }
+
     [JsonPropertyName("vote_average")]
     public double VoteAverage { get; set; }
 

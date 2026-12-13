@@ -31,6 +31,9 @@ public class TmdbMovieDetailsDto
     [JsonPropertyName("runtime")]
     public int? Runtime { get; set; }
 
+    [JsonPropertyName("original_language")]
+    public string? OriginalLanguage { get; set; }
+
     [JsonPropertyName("genres")]
     public List<TmdbGenreDto> Genres { get; set; } = new();
 
