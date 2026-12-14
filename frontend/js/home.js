@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from './config.js';
 import { authFetch, getCurrentUser } from './auth.js';
 import './header.js';
 import { setGridStatus, createMediaCard } from './cards.js';
+import { startBannerRotation } from './banners.js';
 
 const MOVIES_API_URL = API_ENDPOINTS.movies;
 const RECOMMENDATIONS_API_URL = API_ENDPOINTS.recommendations;
@@ -293,6 +294,15 @@ function initHomePage() {
     const recsLoadMoreBtn = document.getElementById('recsLoadMoreBtn');
     if (recsLoadMoreBtn) {
         recsLoadMoreBtn.addEventListener('click', () => loadRecommendations(true, false));
+    }
+
+    const heroBanner = document.getElementById('homeHeroBanner');
+    const homeNextBannerBtn = document.getElementById('homeNextBannerBtn');
+    if (heroBanner) {
+        startBannerRotation(heroBanner, {
+            intervalMs: 60000,
+            nextButton: homeNextBannerBtn
+        });
     }
 
     loadRecommendations(false, false);

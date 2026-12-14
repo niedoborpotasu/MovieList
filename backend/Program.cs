@@ -163,4 +163,28 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+var allowedBannerExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    ".jpg", ".jpeg", ".png", ".webp"
+};
+
+app.MapGet("/api/banners", (IWebHostEnvironment env) =>
+{
+    var bannersDir = Path.GetFullPath(Path.Combine(env.ContentRootPath, "..", "frontend", "img", "banners"));
+    if (!Directory.Exists(bannersDir))
+    {
+        return Results.Ok(Array.Empty<string>());
+    }
+
+    var banners = Directory.EnumerateFiles(bannersDir)
+        .Where(file => allowedBannerExtensions.Contains(Path.GetExtension(file)))
+        .Select(Path.GetFileName)
+        .Where(name => !string.IsNullOrWhiteSpace(name))
+        .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+        .Select(name => $"img/banners/{Uri.EscapeDataString(name!)}")
+        .ToList();
+
+    return Results.Ok(banners);
+});
+
 app.Run();

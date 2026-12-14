@@ -9,7 +9,12 @@
     <header id="main-header"></header>
     <main>
         <div class="hero-banner">
-            <img src="img/banner.png" alt="MovieList Banner">
+            <img id="homeHeroBanner" alt="MovieList Banner" class="is-loading">
+            <button type="button" id="homeNextBannerBtn" class="banner-next-btn is-hidden" aria-label="Next banner" title="Next banner">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+            </button>
         </div>
 
         <section class="recommendations-section container" id="recommendationsSection" aria-label="Recommended for you">

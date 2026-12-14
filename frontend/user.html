@@ -10,7 +10,14 @@
 
     <main>
         <div class="banner-section">
-            <img src="img/banner.png" class="profile-banner" id="profileBanner">
+            <div class="profile-banner-wrap">
+                <img class="profile-banner is-loading" id="profileBanner" alt="Profile Banner">
+                <button type="button" id="profileNextBannerBtn" class="banner-next-btn is-hidden" aria-label="Next banner" title="Next banner">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            </div>
             <div class="profile-section">
                 <img src="img/user_pfp.png" class="profile-pfp" id="profileAvatar">
                 <div class="info-holder">
@@ -38,6 +45,7 @@
                         <button type="button" class="ranking-cat-btn" data-category="Series">Series <span class="ranking-cat-count">0</span></button>
                         <button type="button" class="ranking-cat-btn" data-category="Animated Movie">Animated Movies <span class="ranking-cat-count">0</span></button>
                         <button type="button" class="ranking-cat-btn" data-category="Animated Series">Animated Series <span class="ranking-cat-count">0</span></button>
+                        <button type="button" class="ranking-cat-btn" data-category="Anime Movie">Anime Movies <span class="ranking-cat-count">0</span></button>
                         <button type="button" class="ranking-cat-btn" data-category="Anime">Anime <span class="ranking-cat-count">0</span></button>
                     </div>
 
@@ -168,7 +176,7 @@
                             <div class="photo-upload-card">
                                 <h4>Banner Photo</h4>
                                 <div class="photo-preview-wrap banner-wrap">
-                                    <img id="bannerPreview" src="img/banner.png" class="photo-preview-img banner-preview" alt="Banner preview">
+                                    <img id="bannerPreview" class="photo-preview-img banner-preview" alt="Banner preview">
                                 </div>
                                 <div class="photo-upload-controls">
                                     <label for="bannerFileInput" class="photo-upload-file-btn">Choose Banner</label>

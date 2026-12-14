@@ -10,6 +10,7 @@ const CATEGORY_ORDER = [
     { key: 'Series', label: 'Series' },
     { key: 'Animated Movie', label: 'Animated Movies' },
     { key: 'Animated Series', label: 'Animated Series' },
+    { key: 'Anime Movie', label: 'Anime Movies' },
     { key: 'Anime', label: 'Anime' }
 ];
 
@@ -265,7 +266,7 @@ function createUserMovieCard(item) {
     if (titleEl) titleEl.textContent = item.title || '';
     if (typeBadgeEl) {
         typeBadgeEl.textContent = category;
-        typeBadgeEl.classList.toggle('is-anime', category === 'Anime');
+        typeBadgeEl.classList.toggle('is-anime', category === 'Anime' || category === 'Anime Movie');
         typeBadgeEl.classList.toggle('is-animated', category === 'Animated Movie' || category === 'Animated Series');
     }
     if (statusEl) statusEl.textContent = item.watchStatus || '';

@@ -19,7 +19,7 @@ public class MediaItem
         var isJapanese = string.Equals(OriginalLanguage, "ja", StringComparison.OrdinalIgnoreCase);
         if (IsAnimation && isJapanese)
         {
-            return "Anime";
+            return MediaType == MediaType.Series ? "Anime" : "Anime Movie";
         }
 
         if (IsAnimation)

@@ -3,11 +3,14 @@ import { getCurrentUser, setCurrentUser, logoutUser, requireAuth, authFetch } fr
 import './header.js';
 import { getRequestedProfileId, isViewingOtherProfile, loadExternalRanking } from './ranking.js';
 import { showConfirmModal } from './confirm-modal.js';
+import { startBannerRotation } from './banners.js';
 
 const USERS_API_URL = API_ENDPOINTS.users;
 const FRIENDS_API_URL = API_ENDPOINTS.friends;
 
 let settingsMsgTimeout = null;
+let profileBannerRotator = null;
+let hasLocalBannerPreview = false;
 
 function formatVisibilityLabel(visibility) {
     switch (visibility) {
@@ -57,15 +60,39 @@ function applyUserPhotos(user) {
     const profileAvatar = document.getElementById('profileAvatar');
     const avatarPreview = document.getElementById('avatarPreview');
     const profileBanner = document.getElementById('profileBanner');
+    const profileNextBannerBtn = document.getElementById('profileNextBannerBtn');
     const bannerPreview = document.getElementById('bannerPreview');
 
     const avatarUrl = user.avatarUrl || 'img/user_pfp.png';
-    const bannerUrl = user.bannerUrl || 'img/banner.png';
 
     if (profileAvatar) profileAvatar.src = avatarUrl;
     if (avatarPreview) avatarPreview.src = avatarUrl;
-    if (profileBanner) profileBanner.src = bannerUrl;
-    if (bannerPreview) bannerPreview.src = bannerUrl;
+
+    if (profileBannerRotator) {
+        profileBannerRotator.stop();
+        profileBannerRotator = null;
+    }
+
+    if (user.bannerUrl) {
+        if (profileNextBannerBtn) profileNextBannerBtn.classList.add('is-hidden');
+        if (profileBanner) {
+            profileBanner.src = user.bannerUrl;
+            profileBanner.classList.remove('is-loading', 'is-fading');
+        }
+        if (bannerPreview && !hasLocalBannerPreview) {
+            bannerPreview.src = user.bannerUrl;
+        }
+    } else if (profileBanner) {
+        profileBannerRotator = startBannerRotation(profileBanner, {
+            intervalMs: 60000,
+            nextButton: profileNextBannerBtn,
+            onBannerChange: (src) => {
+                if (bannerPreview && !hasLocalBannerPreview) {
+                    bannerPreview.src = src;
+                }
+            }
+        });
+    }
 }
 
 function updateBioCounter() {
@@ -459,6 +486,7 @@ function initPhotoUploads(initialUser) {
                 const updatedUser = await response.json();
                 setCurrentUser(updatedUser);
                 currentUser = updatedUser;
+                hasLocalBannerPreview = false;
                 applyUserPhotos(updatedUser);
 
                 const userLogo = document.querySelector('.user-logo');
@@ -500,6 +528,7 @@ function initPhotoUploads(initialUser) {
                     URL.revokeObjectURL(bannerPreviewObjectUrl);
                 }
                 bannerPreviewObjectUrl = URL.createObjectURL(file);
+                hasLocalBannerPreview = true;
                 if (bannerPreview) bannerPreview.src = bannerPreviewObjectUrl;
                 uploadBannerBtn.disabled = false;
                 if (bannerStatus) {
@@ -538,6 +567,7 @@ function initPhotoUploads(initialUser) {
                 const updatedUser = await response.json();
                 setCurrentUser(updatedUser);
                 currentUser = updatedUser;
+                hasLocalBannerPreview = false;
                 applyUserPhotos(updatedUser);
 
                 if (bannerStatus) {

@@ -81,7 +81,7 @@ public class RecommendationService
         var isAnimation = genreIds != null && genreIds.Contains(16);
         var isJapanese = string.Equals(originalLanguage, "ja", StringComparison.OrdinalIgnoreCase);
 
-        if (isAnimation && isJapanese) return "Anime";
+        if (isAnimation && isJapanese) return mediaType == MediaType.Series ? "Anime" : "Anime Movie";
         if (isAnimation) return mediaType == MediaType.Series ? "Animated Series" : "Animated Movie";
         return mediaType == MediaType.Series ? "Series" : "Movie";
     }
