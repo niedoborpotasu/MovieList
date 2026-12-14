@@ -302,6 +302,7 @@ function initAddToRanking() {
             }
 
             const savedItem = await res.json();
+            localStorage.setItem('movielist_ranking_updated_at', String(Date.now()));
             applyUserRankingState(savedItem);
             showRankingStatus('Saved to ranking!', false);
         } catch (err) {

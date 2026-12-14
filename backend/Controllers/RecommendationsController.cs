@@ -33,4 +33,40 @@ public class RecommendationsController : ControllerBase
         var response = await _recommendationService.GetRecommendationsForUserAsync(currentUserId, page, pageSize, refresh);
         return Ok(response);
     }
+
+    [HttpPost("group")]
+    public async Task<ActionResult<RecommendationResponseDto>> GetGroupRecommendations(
+        [FromBody] GroupRecommendationRequestDto request)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdClaim, out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var friendIds = (request.FriendIds ?? new List<int>())
+            .Where(id => id > 0 && id != currentUserId)
+            .Distinct()
+            .ToList();
+
+        if (friendIds.Count == 0)
+        {
+            return BadRequest("Select at least one friend for group recommendations.");
+        }
+
+        if (friendIds.Count > 10)
+        {
+            return BadRequest("You can select up to 10 friends at a time.");
+        }
+
+        try
+        {
+            var response = await _recommendationService.GetGroupRecommendationsAsync(currentUserId, request);
+            return Ok(response);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
 }

@@ -5,11 +5,18 @@ import { setGridStatus, createMediaCard } from './cards.js';
 
 const MOVIES_API_URL = API_ENDPOINTS.movies;
 const RECOMMENDATIONS_API_URL = API_ENDPOINTS.recommendations;
+const RANKING_UPDATED_KEY = 'movielist_ranking_updated_at';
 
 let homePage = 1;
 let recsPage = 1;
 let currentHomeFilter = 'today';
 let homeAbortController = null;
+let lastRecsLoadedAt = 0;
+
+function hasPendingRankingUpdate() {
+    const updatedAt = Number(localStorage.getItem(RANKING_UPDATED_KEY) || '0');
+    return updatedAt > lastRecsLoadedAt;
+}
 
 function createRecommendationCard(item) {
     const isSeries = (item.mediaType || '').toLowerCase() === 'series';
@@ -19,21 +26,18 @@ function createRecommendationCard(item) {
         ? item.poster
         : `https://placehold.co/500x750/2D3354/D8E3ED?text=${encodeURIComponent(title)}`;
 
+    const hasHoverScore = item.source === 'ml'
+        && item.predictedRating !== null
+        && item.predictedRating !== undefined;
+
     const card = document.createElement('a');
-    card.className = 'movie-card recommendation-card';
+    card.className = `movie-card recommendation-card${hasHoverScore ? ' has-ml-badge' : ''}`;
     card.href = `${isSeries ? 'series-details.html' : 'movie-details.html'}?id=${encodeURIComponent(item.tmdbId)}`;
     card.dataset.id = item.tmdbId;
 
     const img = document.createElement('img');
     img.src = posterSrc;
     img.alt = title;
-
-    const ML_TIER_LABELS = {
-        top: 'Top Match',
-        great: 'Great Match',
-        good: 'Good Match',
-        mild: 'Worth a Look'
-    };
 
     const reasonBadge = document.createElement('span');
     let sourceClass = 'is-popular';
@@ -45,9 +49,22 @@ function createRecommendationCard(item) {
     } else if (item.source === 'community') {
         sourceClass = 'is-community';
     }
-    reasonBadge.className = `rec-reason-badge ${sourceClass}`;
-    reasonBadge.textContent = item.reason || 'Recommended';
+    reasonBadge.className = `rec-reason-badge ${sourceClass}${hasHoverScore ? ' has-hover-score' : ''}`;
     reasonBadge.title = item.reason || 'Recommended';
+
+    if (hasHoverScore) {
+        const defaultText = document.createElement('span');
+        defaultText.className = 'rec-badge-default';
+        defaultText.textContent = item.reason || 'Recommended';
+
+        const hoverText = document.createElement('span');
+        hoverText.className = 'rec-badge-hover';
+        hoverText.textContent = `~${Number(item.predictedRating).toFixed(1)}/10`;
+
+        reasonBadge.append(defaultText, hoverText);
+    } else {
+        reasonBadge.textContent = item.reason || 'Recommended';
+    }
 
     const overlay = document.createElement('div');
     overlay.className = 'movie-overlay';
@@ -55,21 +72,23 @@ function createRecommendationCard(item) {
     const overlayTop = document.createElement('div');
     overlayTop.className = 'overlay-top';
 
-    const categoryEl = document.createElement('span');
-    categoryEl.className = 'movie-votes';
-    categoryEl.textContent = item.category || (isSeries ? 'Series' : 'Movie');
+    const votesEl = document.createElement('span');
+    votesEl.className = 'movie-votes';
+    if (item.voteCount !== null && item.voteCount !== undefined) {
+        votesEl.textContent = `${Number(item.voteCount).toLocaleString()} votes`;
+    } else {
+        votesEl.textContent = item.category || (isSeries ? 'Series' : 'Movie');
+    }
 
     const ratingEl = document.createElement('span');
     ratingEl.className = 'movie-rating';
-    if (item.source === 'ml') {
-        ratingEl.textContent = (item.matchTier && ML_TIER_LABELS[item.matchTier]) || 'Recommended';
-    } else if (item.voteAverage !== null && item.voteAverage !== undefined) {
+    if (item.voteAverage !== null && item.voteAverage !== undefined) {
         ratingEl.textContent = `${Number(item.voteAverage).toFixed(1)}/10`;
     } else {
-        ratingEl.textContent = 'Pick';
+        ratingEl.textContent = 'N/A';
     }
 
-    overlayTop.append(categoryEl, ratingEl);
+    overlayTop.append(votesEl, ratingEl);
 
     const overlayBottom = document.createElement('div');
     overlayBottom.className = 'overlay-bottom';
@@ -166,6 +185,7 @@ async function loadRecommendations(isAppend = false, forceRefresh = false) {
         if (loadMoreBtn) {
             loadMoreBtn.classList.toggle('is-hidden', !data.hasMore);
         }
+        lastRecsLoadedAt = Date.now();
     } catch {
         if (!isAppend) {
             setGridStatus(grid, 'Unable to load recommendations right now.');
@@ -277,6 +297,24 @@ function initHomePage() {
 
     loadRecommendations(false, false);
     loadHomeMovies('today', false);
+
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted || hasPendingRankingUpdate()) {
+            loadRecommendations(false, false);
+        }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && hasPendingRankingUpdate()) {
+            loadRecommendations(false, false);
+        }
+    });
+
+    window.addEventListener('storage', (event) => {
+        if (event.key === RANKING_UPDATED_KEY && !document.hidden) {
+            loadRecommendations(false, false);
+        }
+    });
 }
 
 if (document.readyState === 'loading') {

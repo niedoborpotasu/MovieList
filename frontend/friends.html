@@ -24,17 +24,55 @@
             <button type="button" class="friends-tab-btn active" data-tab="friends">My Friends (<span id="friendsCount">0</span>)</button>
             <button type="button" class="friends-tab-btn" data-tab="requests">Requests (<span id="requestsCount">0</span>)</button>
             <button type="button" class="friends-tab-btn" data-tab="search">Find Users</button>
+            <button type="button" class="friends-tab-btn" data-tab="watch-together">Watch Together</button>
         </div>
 
         <div id="friendsStatusMsg" class="friends-status-msg is-hidden" role="status"></div>
 
-        <div class="friends-container">
+        <div class="friends-container" id="friendsListSection">
             <div class="friends-grid" id="friendsGrid"></div>
             <p id="noFriendsFound" class="no-results-msg is-hidden"></p>
             <div class="load-more-container">
                 <button type="button" id="friendsLoadMoreBtn" class="load-more-btn is-hidden">Load more</button>
             </div>
         </div>
+
+        <section id="watchTogetherSection" class="watch-together-section is-hidden" aria-label="Watch Together group recommendations">
+            <div class="watch-together-panel">
+                <div class="wt-panel-header">
+                    <div>
+                        <h2>Watch Together</h2>
+                        <p class="wt-subtitle">Select friends for movie night and toggle who doesn't mind rewatching titles they've already seen. Shared watchlists get priority.</p>
+                    </div>
+                </div>
+
+                <div class="wt-participants-list" id="wtParticipantsList"></div>
+
+                <div class="wt-controls-row">
+                    <div class="wt-media-filter" role="group" aria-label="Media type filter">
+                        <button type="button" class="wt-media-btn active" data-media-type="all">All</button>
+                        <button type="button" class="wt-media-btn" data-media-type="movie">Movies</button>
+                        <button type="button" class="wt-media-btn" data-media-type="series">Series</button>
+                    </div>
+                    <button type="button" id="wtFindPicksBtn" class="btn-accent wt-submit-btn" disabled>Find Group Picks</button>
+                </div>
+            </div>
+
+            <div id="wtResultsArea" class="wt-results-area is-hidden">
+                <div class="wt-results-header">
+                    <div class="recommendations-title-wrap">
+                        <h3>Group Picks</h3>
+                        <span class="rec-mode-badge is-hidden" id="wtModeBadge"></span>
+                    </div>
+                    <button type="button" id="wtRefreshBtn" class="rec-refresh-btn">Refresh picks</button>
+                </div>
+                <p class="wt-results-hint is-hidden" id="wtHintText"></p>
+                <div class="movies-grid" id="wtResultsGrid"></div>
+                <div class="load-more-container">
+                    <button type="button" id="wtLoadMoreBtn" class="load-more-btn is-hidden">Load more recommendations</button>
+                </div>
+            </div>
+        </section>
     </main>
 
     <script type="module" src="js/friends.js"></script>

@@ -227,8 +227,29 @@
     }
   }
 
+  .rec-badge-hover {
+    display: none;
+  }
+
   &:hover .rec-reason-badge {
     opacity: 0;
+  }
+
+  &:hover .rec-reason-badge.has-hover-score {
+    opacity: 1;
+    z-index: 3;
+
+    .rec-badge-default {
+      display: none;
+    }
+
+    .rec-badge-hover {
+      display: inline;
+    }
+  }
+
+  &.has-ml-badge .movie-overlay {
+    padding-bottom: 50px;
   }
 
   .rec-overlay-reason {

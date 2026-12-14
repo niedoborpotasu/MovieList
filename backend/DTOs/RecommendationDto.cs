@@ -14,6 +14,18 @@ public class RecommendationItemDto
     public int? VoteCount { get; set; }
     public string Reason { get; set; } = string.Empty;
     public string Source { get; set; } = "ml";
+    public List<string>? RewatchFor { get; set; }
+    public List<string>? ToWatchFor { get; set; }
+}
+
+public class GroupRecommendationRequestDto
+{
+    public List<int> FriendIds { get; set; } = new();
+    public List<int> AllowRewatchUserIds { get; set; } = new();
+    public string? MediaType { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+    public bool Refresh { get; set; }
 }
 
 public class RecommendationResponseDto

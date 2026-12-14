@@ -639,6 +639,7 @@ async function saveModalChanges() {
         }
 
         const updatedItem = await response.json();
+        localStorage.setItem('movielist_ranking_updated_at', String(Date.now()));
         const index = rankingItems.findIndex((x) => x.id === currentEditingItemId);
         if (index !== -1) {
             rankingItems[index] = updatedItem;
@@ -684,6 +685,7 @@ async function deleteModalItem() {
         }
 
         rankingItems = rankingItems.filter((x) => x.id !== currentEditingItemId);
+        localStorage.setItem('movielist_ranking_updated_at', String(Date.now()));
         closeModal();
         renderFilteredRanking();
     } catch (err) {

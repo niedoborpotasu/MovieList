@@ -414,6 +414,16 @@ public class TmdbService
         return await GetJsonOrNullAsync<TmdbMovieDetailsDto>($"movie/{movieId}?append_to_response=credits");
     }
 
+    public async Task<TmdbMovieDetailsDto?> GetMovieBasicDetailsAsync(int movieId)
+    {
+        if (movieId <= 0)
+        {
+            return null;
+        }
+
+        return await GetJsonOrNullAsync<TmdbMovieDetailsDto>($"movie/{movieId}");
+    }
+
     public async Task<PagedResultDto<TmdbTvDto>> GetTvShowsAsync(SeriesFilterDto filter)
     {
         var page = Math.Clamp(filter.Page ?? 1, 1, 500);
@@ -582,6 +592,16 @@ public class TmdbService
         }
 
         return await GetJsonOrNullAsync<TmdbTvDetailsDto>($"tv/{tvId}?append_to_response=credits");
+    }
+
+    public async Task<TmdbTvDetailsDto?> GetTvShowBasicDetailsAsync(int tvId)
+    {
+        if (tvId <= 0)
+        {
+            return null;
+        }
+
+        return await GetJsonOrNullAsync<TmdbTvDetailsDto>($"tv/{tvId}");
     }
 
     public async Task<TmdbSeasonDetailsDto?> GetSeasonDetailsAsync(int tvId, int seasonNumber)

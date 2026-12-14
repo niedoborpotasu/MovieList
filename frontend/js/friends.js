@@ -1,9 +1,11 @@
 import { API_ENDPOINTS } from './config.js';
-import { authFetch } from './auth.js';
+import { authFetch, getCurrentUser } from './auth.js';
 import './header.js';
+import { setGridStatus } from './cards.js';
 import { showConfirmModal } from './confirm-modal.js';
 
 const FRIENDS_API_URL = API_ENDPOINTS.friends;
+const GROUP_RECS_API_URL = `${API_ENDPOINTS.recommendations}/group`;
 const PAGE_SIZE = 10;
 
 let activeTab = 'friends';
@@ -15,6 +17,13 @@ let searchPage = 1;
 let searchTotalPages = 1;
 let searchAbortController = null;
 let statusTimeout = null;
+
+// Watch Together state
+const wtSelectedFriendIds = new Set();
+const wtAllowRewatchIds = new Set();
+let wtMediaType = 'all';
+let wtPage = 1;
+let wtAbortController = null;
 
 function formatVisibilityLabel(visibility) {
     switch (visibility) {
@@ -405,11 +414,431 @@ function renderSearchTab() {
     updateLoadMoreButton(searchPage < searchTotalPages, 'Load more users');
 }
 
+function updateWatchTogetherSubmitButton() {
+    const btn = document.getElementById('wtFindPicksBtn');
+    if (!btn) return;
+    const count = wtSelectedFriendIds.size;
+    btn.disabled = count === 0;
+    btn.textContent = count === 0
+        ? 'Select at least 1 friend'
+        : `Find Group Picks (${count + 1} viewers)`;
+}
+
+function createParticipantRow({ userId, username, avatarUrl, subtitle, isCurrentUser, isPrivate, isSelected, allowRewatch }) {
+    const row = document.createElement('div');
+    row.className = `wt-participant-row${isSelected ? ' is-selected' : ''}${isPrivate ? ' is-disabled' : ''}`;
+
+    const mainLabel = document.createElement('label');
+    mainLabel.className = 'wt-participant-main';
+
+    const selectCheckbox = document.createElement('input');
+    selectCheckbox.type = 'checkbox';
+    selectCheckbox.className = 'wt-select-checkbox';
+    selectCheckbox.checked = isSelected;
+    selectCheckbox.disabled = isCurrentUser || isPrivate;
+
+    if (!isCurrentUser && !isPrivate) {
+        selectCheckbox.addEventListener('change', () => {
+            if (selectCheckbox.checked) {
+                if (wtSelectedFriendIds.size >= 10) {
+                    selectCheckbox.checked = false;
+                    showStatusMessage('You can select up to 10 friends at a time.', true);
+                    return;
+                }
+                wtSelectedFriendIds.add(userId);
+            } else {
+                wtSelectedFriendIds.delete(userId);
+                wtAllowRewatchIds.delete(userId);
+            }
+            renderWatchTogetherParticipants();
+        });
+    }
+
+    const avatar = document.createElement('img');
+    avatar.src = avatarUrl || 'img/user_pfp.png';
+    avatar.alt = username;
+    avatar.className = 'wt-participant-avatar';
+
+    const info = document.createElement('div');
+    info.className = 'wt-participant-info';
+
+    const nameRow = document.createElement('div');
+    nameRow.className = 'wt-participant-name-row';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'wt-participant-name';
+    nameEl.textContent = username;
+    nameRow.appendChild(nameEl);
+
+    if (isCurrentUser) {
+        const youBadge = document.createElement('span');
+        youBadge.className = 'friend-tag is-accent';
+        youBadge.textContent = 'You';
+        nameRow.appendChild(youBadge);
+    } else if (isPrivate) {
+        const privateBadge = document.createElement('span');
+        privateBadge.className = 'friend-tag';
+        privateBadge.textContent = 'Private ranking';
+        nameRow.appendChild(privateBadge);
+    }
+
+    const subEl = document.createElement('span');
+    subEl.className = 'wt-participant-sub';
+    subEl.textContent = subtitle;
+
+    info.append(nameRow, subEl);
+    mainLabel.append(selectCheckbox, avatar, info);
+    row.appendChild(mainLabel);
+
+    if (!isPrivate) {
+        const rewatchLabel = document.createElement('label');
+        rewatchLabel.className = `wt-rewatch-toggle${allowRewatch ? ' active' : ''}${!isSelected ? ' is-muted' : ''}`;
+        rewatchLabel.title = 'Allow recommending titles this person has already watched and liked';
+
+        const rewatchCheckbox = document.createElement('input');
+        rewatchCheckbox.type = 'checkbox';
+        rewatchCheckbox.checked = allowRewatch;
+        rewatchCheckbox.disabled = !isSelected;
+
+        rewatchCheckbox.addEventListener('change', () => {
+            if (rewatchCheckbox.checked) {
+                wtAllowRewatchIds.add(userId);
+            } else {
+                wtAllowRewatchIds.delete(userId);
+            }
+            rewatchLabel.classList.toggle('active', rewatchCheckbox.checked);
+        });
+
+        const rewatchText = document.createElement('span');
+        rewatchText.textContent = 'Open to rewatch';
+
+        rewatchLabel.append(rewatchCheckbox, rewatchText);
+        row.appendChild(rewatchLabel);
+    }
+
+    return row;
+}
+
+function renderWatchTogetherParticipants() {
+    const container = document.getElementById('wtParticipantsList');
+    if (!container) return;
+
+    const currentUser = getCurrentUser();
+    const searchInput = document.getElementById('friendsSearchInput');
+    const filterVal = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+    // Prune any selected friend IDs no longer in cachedFriends
+    const validFriendSet = new Set(
+        cachedFriends.filter((f) => f.canViewRanking).map((f) => f.userId)
+    );
+    for (const id of [...wtSelectedFriendIds]) {
+        if (!validFriendSet.has(id)) {
+            wtSelectedFriendIds.delete(id);
+            wtAllowRewatchIds.delete(id);
+        }
+    }
+
+    const rows = [];
+    if (currentUser) {
+        rows.push(createParticipantRow({
+            userId: currentUser.id,
+            username: currentUser.username || 'You',
+            avatarUrl: currentUser.avatarUrl,
+            subtitle: 'Always included in group picks',
+            isCurrentUser: true,
+            isPrivate: false,
+            isSelected: true,
+            allowRewatch: wtAllowRewatchIds.has(currentUser.id)
+        }));
+    }
+
+    const sortedFriends = [...cachedFriends]
+        .filter((f) => !filterVal || f.username.toLowerCase().includes(filterVal))
+        .sort((a, b) => {
+            if (a.canViewRanking !== b.canViewRanking) return a.canViewRanking ? -1 : 1;
+            return a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
+        });
+
+    for (const friend of sortedFriends) {
+        const isPrivate = !friend.canViewRanking;
+        const isSelected = !isPrivate && wtSelectedFriendIds.has(friend.userId);
+        rows.push(createParticipantRow({
+            userId: friend.userId,
+            username: friend.username,
+            avatarUrl: friend.avatarUrl,
+            subtitle: isPrivate
+                ? 'Private ranking — cannot be included in group matching'
+                : `${friend.totalTitlesCount} titles • ${friend.mutualTitlesCount} mutual`,
+            isCurrentUser: false,
+            isPrivate,
+            isSelected,
+            allowRewatch: isSelected && wtAllowRewatchIds.has(friend.userId)
+        }));
+    }
+
+    container.replaceChildren(...rows);
+
+    if (cachedFriends.length === 0) {
+        const emptyNote = document.createElement('p');
+        emptyNote.className = 'wt-empty-friends';
+        emptyNote.textContent = 'Add friends in the "Find Users" tab first to generate group movie night picks.';
+        container.appendChild(emptyNote);
+    }
+
+    updateWatchTogetherSubmitButton();
+}
+
+function createGroupRecommendationCard(item) {
+    const isSeries = (item.mediaType || '').toLowerCase() === 'series';
+    const title = item.title || (isSeries ? 'Series' : 'Movie');
+    const year = item.year ? String(item.year) : 'N/A';
+    const posterSrc = item.poster
+        ? item.poster
+        : `https://placehold.co/500x750/2D3354/D8E3ED?text=${encodeURIComponent(title)}`;
+
+    const hasHoverScore = item.source === 'ml'
+        && item.predictedRating !== null
+        && item.predictedRating !== undefined;
+
+    const card = document.createElement('a');
+    card.className = `movie-card recommendation-card wt-rec-card${hasHoverScore ? ' has-ml-badge' : ''}`;
+    card.href = `${isSeries ? 'series-details.html' : 'movie-details.html'}?id=${encodeURIComponent(item.tmdbId)}`;
+    card.dataset.id = item.tmdbId;
+
+    const img = document.createElement('img');
+    img.src = posterSrc;
+    img.alt = title;
+
+    const toWatchList = Array.isArray(item.toWatchFor) ? item.toWatchFor : [];
+    const rewatchList = Array.isArray(item.rewatchFor) ? item.rewatchFor : [];
+
+    let topBadges = null;
+    if (toWatchList.length > 0 || rewatchList.length > 0) {
+        topBadges = document.createElement('div');
+        topBadges.className = 'wt-card-top-badges';
+
+        if (toWatchList.length > 0) {
+            const wlBadge = document.createElement('span');
+            wlBadge.className = 'wt-mini-badge is-watchlist';
+            wlBadge.textContent = toWatchList.length > 1
+                ? `Watchlist (${toWatchList.length})`
+                : `Watchlist: ${toWatchList[0]}`;
+            topBadges.appendChild(wlBadge);
+        }
+
+        if (rewatchList.length > 0) {
+            const rwBadge = document.createElement('span');
+            rwBadge.className = 'wt-mini-badge is-rewatch';
+            rwBadge.textContent = rewatchList.length > 1
+                ? `Rewatch (${rewatchList.length})`
+                : `Rewatch: ${rewatchList[0]}`;
+            topBadges.appendChild(rwBadge);
+        }
+    }
+
+    const reasonBadge = document.createElement('span');
+    let sourceClass = 'is-popular';
+    if (item.source === 'ml') {
+        const tierSuffix = item.matchTier ? ` is-ml-${item.matchTier}` : '';
+        sourceClass = `is-ml${tierSuffix}`;
+    } else if (item.source === 'tmdb') {
+        sourceClass = 'is-tmdb';
+    }
+    reasonBadge.className = `rec-reason-badge ${sourceClass}${hasHoverScore ? ' has-hover-score' : ''}`;
+    reasonBadge.title = item.reason || 'Recommended';
+
+    if (hasHoverScore) {
+        const defaultText = document.createElement('span');
+        defaultText.className = 'rec-badge-default';
+        defaultText.textContent = item.reason || 'Recommended';
+
+        const hoverText = document.createElement('span');
+        hoverText.className = 'rec-badge-hover';
+        hoverText.textContent = `~${Number(item.predictedRating).toFixed(1)}/10`;
+
+        reasonBadge.append(defaultText, hoverText);
+    } else {
+        reasonBadge.textContent = item.reason || 'Recommended';
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'movie-overlay';
+
+    const overlayTop = document.createElement('div');
+    overlayTop.className = 'overlay-top';
+
+    const votesEl = document.createElement('span');
+    votesEl.className = 'movie-votes';
+    if (item.voteCount !== null && item.voteCount !== undefined) {
+        votesEl.textContent = `${Number(item.voteCount).toLocaleString()} votes`;
+    } else {
+        votesEl.textContent = item.category || (isSeries ? 'Series' : 'Movie');
+    }
+
+    const ratingEl = document.createElement('span');
+    ratingEl.className = 'movie-rating';
+    if (item.voteAverage !== null && item.voteAverage !== undefined) {
+        ratingEl.textContent = `${Number(item.voteAverage).toFixed(1)}/10`;
+    } else {
+        ratingEl.textContent = 'N/A';
+    }
+
+    overlayTop.append(votesEl, ratingEl);
+
+    const overlayBottom = document.createElement('div');
+    overlayBottom.className = 'overlay-bottom';
+
+    const h3 = document.createElement('h3');
+    h3.textContent = title;
+
+    const yearEl = document.createElement('span');
+    yearEl.className = 'movie-year';
+    yearEl.textContent = year;
+
+    overlayBottom.append(h3, yearEl);
+
+    if (item.reason && item.source === 'tmdb') {
+        const reasonEl = document.createElement('span');
+        reasonEl.className = 'rec-overlay-reason';
+        reasonEl.textContent = item.reason;
+        overlayBottom.appendChild(reasonEl);
+    }
+
+    if (toWatchList.length > 0) {
+        const wlLine = document.createElement('span');
+        wlLine.className = 'wt-overlay-meta is-watchlist';
+        wlLine.textContent = `Watchlist: ${toWatchList.join(', ')}`;
+        overlayBottom.appendChild(wlLine);
+    }
+
+    if (rewatchList.length > 0) {
+        const rwLine = document.createElement('span');
+        rwLine.className = 'wt-overlay-meta is-rewatch';
+        rwLine.textContent = `OK to rewatch: ${rewatchList.join(', ')}`;
+        overlayBottom.appendChild(rwLine);
+    }
+
+    overlay.append(overlayTop, overlayBottom);
+    if (topBadges) {
+        card.append(img, topBadges, reasonBadge, overlay);
+    } else {
+        card.append(img, reasonBadge, overlay);
+    }
+
+    return card;
+}
+
+async function fetchGroupRecommendations(isAppend = false, forceRefresh = false) {
+    if (wtSelectedFriendIds.size === 0) {
+        showStatusMessage('Select at least one friend first.', true);
+        return;
+    }
+
+    const resultsArea = document.getElementById('wtResultsArea');
+    const grid = document.getElementById('wtResultsGrid');
+    const modeBadge = document.getElementById('wtModeBadge');
+    const hintText = document.getElementById('wtHintText');
+    const loadMoreBtn = document.getElementById('wtLoadMoreBtn');
+    const findBtn = document.getElementById('wtFindPicksBtn');
+    const refreshBtn = document.getElementById('wtRefreshBtn');
+
+    if (!grid || !resultsArea) return;
+
+    resultsArea.classList.remove('is-hidden');
+
+    if (isAppend) {
+        wtPage++;
+        if (loadMoreBtn) loadMoreBtn.disabled = true;
+    } else {
+        wtPage = 1;
+        setGridStatus(grid, 'Finding the best group picks...');
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+    }
+
+    if (findBtn) findBtn.disabled = true;
+    if (refreshBtn) refreshBtn.disabled = true;
+
+    if (wtAbortController) {
+        wtAbortController.abort();
+    }
+    wtAbortController = new AbortController();
+
+    try {
+        const res = await authFetch(GROUP_RECS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: wtAbortController.signal,
+            body: JSON.stringify({
+                friendIds: Array.from(wtSelectedFriendIds),
+                allowRewatchUserIds: Array.from(wtAllowRewatchIds),
+                mediaType: wtMediaType,
+                page: wtPage,
+                pageSize: PAGE_SIZE,
+                refresh: forceRefresh
+            })
+        });
+
+        if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(errText || 'Failed to generate group recommendations.');
+        }
+
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+
+        if (!isAppend) {
+            if (modeBadge) {
+                modeBadge.textContent = data.modeLabel || 'Group Picks';
+                modeBadge.className = `rec-mode-badge mode-${data.mode || 'cold-start'}`;
+                modeBadge.classList.remove('is-hidden');
+            }
+
+            if (hintText) {
+                if (data.hint) {
+                    hintText.textContent = data.hint;
+                    hintText.classList.remove('is-hidden');
+                } else {
+                    hintText.classList.add('is-hidden');
+                }
+            }
+        }
+
+        if (!isAppend && items.length === 0) {
+            setGridStatus(grid, 'No matching unseen titles found for this group. Try allowing rewatches for some viewers!');
+            if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+            return;
+        }
+
+        const cards = items.map(createGroupRecommendationCard);
+        if (isAppend) {
+            grid.append(...cards);
+        } else {
+            grid.replaceChildren(...cards);
+        }
+
+        if (loadMoreBtn) {
+            loadMoreBtn.classList.toggle('is-hidden', !data.hasMore);
+        }
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (!isAppend) {
+            setGridStatus(grid, err.message || 'Unable to load group recommendations right now.');
+        }
+        if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
+    } finally {
+        updateWatchTogetherSubmitButton();
+        if (refreshBtn) refreshBtn.disabled = false;
+        if (loadMoreBtn) loadMoreBtn.disabled = false;
+    }
+}
+
 function renderActiveTab() {
     if (activeTab === 'friends') {
         renderFriendsTab();
     } else if (activeTab === 'requests') {
         renderRequestsTab();
+    } else if (activeTab === 'watch-together') {
+        renderWatchTogetherParticipants();
     } else {
         renderSearchTab();
     }
@@ -496,6 +925,13 @@ function switchTab(tabName) {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
     }
 
+    const friendsListSection = document.getElementById('friendsListSection');
+    const watchTogetherSection = document.getElementById('watchTogetherSection');
+    const isWatchTogether = tabName === 'watch-together';
+
+    if (friendsListSection) friendsListSection.classList.toggle('is-hidden', isWatchTogether);
+    if (watchTogetherSection) watchTogetherSection.classList.toggle('is-hidden', !isWatchTogether);
+
     const searchInput = document.getElementById('friendsSearchInput');
     if (searchInput) {
         searchInput.placeholder = tabName === 'search'
@@ -532,6 +968,8 @@ function initFriendsPage() {
             } else if (activeTab === 'friends') {
                 friendsVisibleCount = PAGE_SIZE;
                 renderFriendsTab();
+            } else if (activeTab === 'watch-together') {
+                renderWatchTogetherParticipants();
             }
         });
     }
@@ -546,6 +984,31 @@ function initFriendsPage() {
                 renderFriendsTab();
             }
         });
+    }
+
+    const wtMediaButtons = document.querySelectorAll('.wt-media-btn');
+    for (const btn of wtMediaButtons) {
+        btn.addEventListener('click', () => {
+            wtMediaType = btn.dataset.mediaType || 'all';
+            for (const b of wtMediaButtons) {
+                b.classList.toggle('active', b === btn);
+            }
+        });
+    }
+
+    const wtFindPicksBtn = document.getElementById('wtFindPicksBtn');
+    if (wtFindPicksBtn) {
+        wtFindPicksBtn.addEventListener('click', () => fetchGroupRecommendations(false, false));
+    }
+
+    const wtRefreshBtn = document.getElementById('wtRefreshBtn');
+    if (wtRefreshBtn) {
+        wtRefreshBtn.addEventListener('click', () => fetchGroupRecommendations(false, true));
+    }
+
+    const wtLoadMoreBtn = document.getElementById('wtLoadMoreBtn');
+    if (wtLoadMoreBtn) {
+        wtLoadMoreBtn.addEventListener('click', () => fetchGroupRecommendations(true, false));
     }
 
     setEmptyMessage('Loading friends...');
