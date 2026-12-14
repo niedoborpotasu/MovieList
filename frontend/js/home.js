@@ -62,7 +62,7 @@ function createRecommendationCard(item) {
     const ratingEl = document.createElement('span');
     ratingEl.className = 'movie-rating';
     if (item.source === 'ml') {
-        ratingEl.textContent = (item.matchTier && ML_TIER_LABELS[item.matchTier]) || 'ML Match';
+        ratingEl.textContent = (item.matchTier && ML_TIER_LABELS[item.matchTier]) || 'Recommended';
     } else if (item.voteAverage !== null && item.voteAverage !== undefined) {
         ratingEl.textContent = `${Number(item.voteAverage).toFixed(1)}/10`;
     } else {
@@ -82,6 +82,13 @@ function createRecommendationCard(item) {
     yearEl.textContent = year;
 
     overlayBottom.append(h3, yearEl);
+
+    if (item.source === 'tmdb' && item.reason) {
+        const overlayReason = document.createElement('span');
+        overlayReason.className = 'rec-overlay-reason';
+        overlayReason.textContent = item.reason;
+        overlayBottom.appendChild(overlayReason);
+    }
     overlay.append(overlayTop, overlayBottom);
     card.append(img, reasonBadge, overlay);
 
@@ -103,7 +110,7 @@ async function loadRecommendations(isAppend = false, forceRefresh = false) {
         if (loadMoreBtn) loadMoreBtn.disabled = true;
     } else {
         recsPage = 1;
-        setGridStatus(grid, 'Generating personalized recommendations...');
+        setGridStatus(grid, 'Loading recommendations...');
         if (loadMoreBtn) loadMoreBtn.classList.add('is-hidden');
     }
 

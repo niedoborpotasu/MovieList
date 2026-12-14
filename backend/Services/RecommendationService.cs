@@ -69,10 +69,10 @@ public class RecommendationService
 
     private static (string Tier, string Reason) ResolveMlMatchTier(double predictedRating)
     {
-        if (predictedRating >= 9.0) return ("top", "ML • Top Match");
-        if (predictedRating >= 8.0) return ("great", "ML • Great Match");
-        if (predictedRating >= 7.0) return ("good", "ML • Good Match");
-        return ("mild", "ML • Worth a Look");
+        if (predictedRating >= 9.0) return ("top", "Top Match");
+        if (predictedRating >= 8.0) return ("great", "Great Match");
+        if (predictedRating >= 7.0) return ("good", "Good Match");
+        return ("mild", "Worth a Look");
     }
 
     private static string ResolveCategory(MediaType mediaType, List<int>? genreIds, string? originalLanguage)
@@ -415,7 +415,7 @@ public class RecommendationService
                                 Category = ResolveCategory(MediaType.Movie, movie.GenreIds, movie.OriginalLanguage),
                                 VoteAverage = Math.Round(movie.VoteAverage, 1),
                                 VoteCount = movie.VoteCount,
-                                Reason = "Popular on TMDB",
+                                Reason = "Popular Now",
                                 Source = "popular"
                             });
                         }
@@ -436,7 +436,7 @@ public class RecommendationService
                                 Category = ResolveCategory(MediaType.Series, show.GenreIds, show.OriginalLanguage),
                                 VoteAverage = Math.Round(show.VoteAverage, 1),
                                 VoteCount = show.VoteCount,
-                                Reason = "Popular on TMDB",
+                                Reason = "Popular Now",
                                 Source = "popular"
                             });
                         }
@@ -457,25 +457,25 @@ public class RecommendationService
         {
             mode = "cold-start";
             modeLabel = "Starter Picks";
-            hint = "Rate a few movies or series in your ranking to unlock personalized ML.NET recommendations!";
+            hint = "Rate a few movies or series in your ranking to unlock personalized recommendations.";
         }
         else if (mlCount > 0 && tmdbCount > 0)
         {
             mode = "hybrid";
-            modeLabel = "ML.NET Hybrid";
-            hint = $"Powered by ML.NET Matrix Factorization ({trainingRatings.Count} ratings across {totalUsersWithRatings} users) + TMDB similarity picks.";
+            modeLabel = "MovieList Engine • Mix";
+            hint = "Personalized picks from viewers with similar taste, expanded with titles like your favorites.";
         }
         else if (mlCount > 0)
         {
             mode = "ml";
-            modeLabel = "ML.NET Model";
-            hint = $"Predicted by ML.NET Matrix Factorization trained on {trainingRatings.Count} ratings from {totalUsersWithRatings} users.";
+            modeLabel = "MovieList Engine";
+            hint = "Personalized picks tailored to your ratings and viewers with similar taste.";
         }
         else
         {
             mode = "content";
-            modeLabel = "Based on Your Taste";
-            hint = "Matched to your top-rated titles via TMDB. As more users rate shared titles, ML.NET collaborative matches will appear here.";
+            modeLabel = "Based on Favorites";
+            hint = "Titles similar to your highest-rated movies and series.";
         }
 
         return new RecommendationResponseDto
